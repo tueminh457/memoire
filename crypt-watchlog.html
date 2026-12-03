@@ -59,8 +59,10 @@ input,textarea,select,button{font-family:inherit}
 .sc span{font-size:12px;color:var(--dim)}
 label{display:block;color:var(--dim);font-style:italic;margin:16px 0 6px}
 .pick{display:flex;gap:2px}
-.pick button{background:none;border:0;color:#4a4440;font-size:34px;cursor:pointer;padding:0 5px}
-.pick button.on{color:var(--blood2)}
+.pick{align-items:center}
+.pick button{border:0;font-size:38px;cursor:pointer;padding:0 4px;line-height:1.1;color:transparent;background-color:transparent;background-image:linear-gradient(90deg,var(--blood2) var(--f,0%),#4a4440 var(--f,0%));-webkit-background-clip:text;background-clip:text}
+.n10{width:74px;margin-left:12px;text-align:center;font-size:20px}
+.filters{display:flex;gap:8px;margin:0 0 10px}.filters select{flex:1}
 textarea.in{min-height:150px;resize:vertical}
 .acts{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
 .note{font-size:14px;color:var(--dim);margin:8px 0}
@@ -87,12 +89,12 @@ a{color:var(--blood2)}
 const $=s=>document.querySelector(s);
 const IMG="https://image.tmdb.org/t/p/";
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let keys=store.get("mw_keys",{tmdb:"",omdb:""});
+let keys=store.get("mw_keys",{tmdb:"1dda12e0dc99c597fe650d3025b01fd4",omdb:"700c1eab"});
 let log=store.get("mw_log",{});
-let tab="diary",filter="all",results=[],query="";
+let tab="diary",filter="all",gf="",rf=0,results=[],query="";
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const starStr=n=>"✦".repeat(Math.floor(n))+(n%1?"✧":"");
-const save=()=>store.set("mw_log",log);
+const save=()=>{store.set("mw_log",log);queueSync()};
 
 async function tmdb(path,params={}){
   if(!keys.tmdb)throw new Error("Add your TMDB key in the Vault tab first.");
@@ -122,7 +124,7 @@ function render(){
 }
 function gridHTML(list,empty){
   if(!list.length)return`<div class="empty">${empty}</div>`;
-  return`<div class="grid">${list.map(i=>`<div class="card" data-k="${k(i)}"><span class="tag">${i.type==="tv"?"Series":"Film"}</span>${log[k(i)]?'<span class="seen">✦</span>':""}${i.poster?`<img loading="lazy" src="${IMG}w342${i.poster}" alt="">`:`<div class="ph">${esc(i.title)}</div>`}<div class="t">${esc(i.title)} <span style="color:var(--dim)">${i.year}</span></div></div>`).join("")}</div>`;
+  return`<div class="grid">${list.map(i=>`<div class="card" data-k="${k(i)}"><span class="tag">${i.type==="tv"?"Series":"Film"}</span>${log[k(i)]&&!log[k(i)].del?'<span class="seen">✦</span>':""}${i.poster?`<img loading="lazy" src="${IMG}w342${i.poster}" alt="">`:`<div class="ph">${esc(i.title)}</div>`}<div class="t">${esc(i.title)} <span style="color:var(--dim)">${i.year}</span></div></div>`).join("")}</div>`;
 }
 let cache={};
 function bind(){
@@ -131,28 +133,40 @@ function bind(){
     openDetail(type,id);
   });
   document.querySelectorAll("[data-f]").forEach(el=>el.onclick=()=>{filter=el.dataset.f;render()});
+  const g=$("#gf");if(g)g.onchange=()=>{gf=g.value;render()};
+  const r=$("#rf");if(r)r.onchange=()=>{rf=+r.value;render()};
 }
 function diaryView(){
-  let items=Object.entries(log).map(([key,v])=>({key,...v}));
-  const total=items.length;
+  const all=Object.entries(log).filter(([,v])=>!v.del).map(([key,v])=>({key,...v}));
+  let items=all;
   if(filter!=="all")items=items.filter(i=>i.type===filter);
+  if(gf)items=items.filter(i=>(i.genres||[]).includes(gf));
+  if(rf)items=items.filter(i=>(i.rating||0)*2>=rf);
   items.sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+  const genres=[...new Set(all.flatMap(i=>i.genres||[]))].sort();
   const chips=[["all","All"],["movie","Films"],["tv","Series"]].map(([f,l])=>`<button class="chip ${filter===f?"on":""}" data-f="${f}">${l}</button>`).join("");
-  const rows=items.map(i=>`<div class="row" data-k="${i.key}">${i.poster?`<img src="${IMG}w185${i.poster}" alt="">`:`<div class="ph">?</div>`}<div><h3>${esc(i.title)}</h3><div class="m">${i.type==="tv"?"Series":"Film"} · ${i.year||""} · ${esc(i.date||"")}</div><div class="stars">${i.rating?starStr(i.rating):""}</div>${i.note?`<p>${esc(i.note)}</p>`:""}</div></div>`).join("");
-  return`<div class="orn">✦ ${total} remembered ✦</div><div class="chips">${chips}</div>${rows||`<div class="empty">Nothing here yet. Find something in Search and log it.</div>`}`;
+  const fl=`<div class="filters"><select id="gf" class="in"><option value="">All genres</option>${genres.map(g=>`<option ${g===gf?"selected":""}>${esc(g)}</option>`).join("")}</select><select id="rf" class="in">${[[0,"Any rating"],[9,"9+ / 10"],[8,"8+ / 10"],[7,"7+ / 10"],[5,"5+ / 10"]].map(([v,l])=>`<option value="${v}" ${v===rf?"selected":""}>${l}</option>`).join("")}</select></div>`;
+  const rows=items.map(i=>`<div class="row" data-k="${i.key}">${i.poster?`<img src="${IMG}w185${i.poster}" alt="">`:`<div class="ph">?</div>`}<div><h3>${esc(i.title)}</h3><div class="m">${i.type==="tv"?"Series":"Film"} · ${i.year||""} · ${esc(i.date||"")}${i.genres&&i.genres.length?" · "+esc(i.genres.slice(0,2).join(", ")):""}</div><div class="stars">${i.rating?starStr(i.rating)+" "+(i.rating*2)+"/10":""}</div>${i.note?`<p>${esc(i.note)}</p>`:""}</div></div>`).join("");
+  return`<div class="orn">✦ ${all.length} remembered ✦</div><div class="chips">${chips}</div>${fl}${rows||`<div class="empty">${all.length?"Nothing matches these filters.":"Nothing here yet. Find something in Search and log it."}</div>`}`;
 }
 function vaultView(){
+  const v=x=>esc(keys[x]||"");
   return`<div class="orn">✦ Vault ✦</div>
-  <label>TMDB key (required, free at themoviedb.org/settings/api)</label><input id="kt" class="in" value="${esc(keys.tmdb)}" autocapitalize="off" autocomplete="off">
-  <label>OMDb key (optional, gives IMDb and Rotten Tomatoes scores, free at omdbapi.com/apikey.aspx)</label><input id="ko" class="in" value="${esc(keys.omdb)}" autocapitalize="off" autocomplete="off">
-  <div class="acts"><button class="btn" id="sk">Save keys</button></div>
-  <label>Your diary lives in this browser only. Back it up now and then.</label>
+  <label>TMDB key (required)</label><input id="kt" class="in" value="${v("tmdb")}" autocapitalize="off" autocomplete="off">
+  <label>OMDb key (IMDb and Rotten Tomatoes scores)</label><input id="ko" class="in" value="${v("omdb")}" autocapitalize="off" autocomplete="off">
+  <label>Cloud sync (optional): Supabase project URL, anon key, and a sync code that is the same on every device</label>
+  <input id="su" class="in" placeholder="https://xxxx.supabase.co" value="${v("sbu")}" autocapitalize="off" autocomplete="off">
+  <input id="sb" class="in" style="margin-top:8px" placeholder="anon public key" value="${v("sbk")}" autocapitalize="off" autocomplete="off">
+  <input id="sc" class="in" style="margin-top:8px" placeholder="sync code" value="${v("code")}" autocapitalize="off" autocomplete="off">
+  <div class="acts"><button class="btn" id="sk">Save and sync</button><button class="btn ghost" id="gc">Make a sync code</button></div>
+  <label>Manual backup</label>
   <div class="acts"><button class="btn ghost" id="ex">Export backup</button><button class="btn ghost" id="im">Import backup</button><input type="file" id="fi" class="hide" accept=".json"></div>
-  <p class="note" id="vmsg"></p>`;
+  <p class="note" id="vmsg">${esc(st)}</p>`;
 }
 document.addEventListener("click",e=>{
   const id=e.target.id;
-  if(id==="sk"){keys={tmdb:$("#kt").value.trim(),omdb:$("#ko").value.trim()};store.set("mw_keys",keys);$("#vmsg").textContent="Keys saved."}
+  if(id==="sk"){keys={tmdb:$("#kt").value.trim(),omdb:$("#ko").value.trim(),sbu:$("#su").value.trim(),sbk:$("#sb").value.trim(),code:$("#sc").value.trim()};store.set("mw_keys",keys);$("#vmsg").textContent="Saved.";sync()}
+  if(id==="gc")$("#sc").value=crypto.randomUUID().replace(/-/g,"");
   if(id==="ex"){const b=new Blob([JSON.stringify(log,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="memento-watch-backup.json";a.click()}
   if(id==="im")$("#fi").click();
 });
@@ -190,7 +204,7 @@ async function openDetail(type,id){
   try{d=await tmdb(type+"/"+id,{append_to_response:"external_ids"})}catch(e){s.innerHTML=`<button class="x">×</button><div class="empty">${esc(e.message)}</div>`;s.querySelector(".x").onclick=close;return}
   const imdb=d.imdb_id||(d.external_ids&&d.external_ids.imdb_id);
   const title=d.title||d.name,year=(d.release_date||d.first_air_date||"").slice(0,4);
-  const saved=log[key]||{};
+  const saved=(log[key]&&!log[key].del)?log[key]:{};
   let rating=saved.rating||0;
   const meta=[type==="tv"?"Series":"Film",year,d.runtime?d.runtime+" min":"",d.number_of_seasons?d.number_of_seasons+" season"+(d.number_of_seasons>1?"s":""):"",(d.genres||[]).map(g=>g.name).join(", ")].filter(Boolean).join(" · ");
   const today=new Date().toISOString().slice(0,10);
@@ -199,21 +213,21 @@ async function openDetail(type,id){
   <div class="scores"><div class="sc"><b>${d.vote_average?d.vote_average.toFixed(1):"–"}</b><span>TMDB</span></div><div class="sc" id="sci"><b>…</b><span>IMDb</span></div><div class="sc" id="scr"><b>…</b><span>Rotten Tomatoes</span></div></div>
   <p>${esc(d.overview||"No synopsis available.")}</p>
   <div class="orn">✦</div>
-  <label>Your rating</label><div class="pick" id="pick">${[1,2,3,4,5].map(n=>`<button data-n="${n}">✦</button>`).join("")}</div>
+  <label>Your rating (tap a star's left half for .5, or type /10)</label><div class="pick" id="pick">${[1,2,3,4,5].map(n=>`<button data-n="${n}" aria-label="${n} stars">✦</button>`).join("")}<input id="n10" class="in n10" type="number" min="0" max="10" step="1" placeholder="/10" value="${rating?rating*2:""}"><span class="note">&nbsp;/ 10</span></div>
   <label>Date finished</label><input type="date" id="dt" class="in" value="${saved.date||today}">
   <label>Your thoughts</label><textarea id="nt" class="in" placeholder="What stayed with you?">${esc(saved.note||"")}</textarea>
   <div class="acts"><button class="btn" id="sv">${saved.date?"Update entry":"Log it"}</button>${saved.date?'<button class="btn ghost" id="rm">Remove</button>':""}</div>`;
   s.querySelector(".x").onclick=close;
-  const paint=()=>s.querySelectorAll("#pick button").forEach(b=>b.classList.toggle("on",+b.dataset.n<=rating));
+  const n10=s.querySelector("#n10");
+  const paint=()=>s.querySelectorAll("#pick button").forEach(b=>{const n=+b.dataset.n;b.style.setProperty("--f",rating>=n?"100%":rating>=n-0.5?"50%":"0%")});
   paint();
-  s.querySelectorAll("#pick button").forEach(b=>b.onclick=()=>{const n=+b.dataset.n;rating=(rating===n)?n-0.5:(rating===n-0.5?0:n);
-    s.querySelectorAll("#pick button").forEach(x=>x.classList.toggle("on",+x.dataset.n<=Math.ceil(rating)));
-    s.querySelector("#pick").title=rating?rating+" / 5":"";});
+  s.querySelectorAll("#pick button").forEach(b=>b.onclick=e=>{const n=+b.dataset.n;const v=e.offsetX<b.offsetWidth/2?n-0.5:n;rating=rating===v?0:v;n10.value=rating?rating*2:"";paint()});
+  n10.oninput=()=>{let v=Math.round(parseFloat(n10.value));if(isNaN(v)||v<=0)rating=0;else rating=Math.min(v,10)/2;paint()};
   $("#sv").onclick=()=>{
-    log[key]={type,id:+id,title,year,poster:d.poster_path,rating,date:$("#dt").value||today,note:$("#nt").value.trim()};
+    log[key]={type,id:+id,title,year,poster:d.poster_path,rating,date:$("#dt").value||today,note:$("#nt").value.trim(),genres:(d.genres||[]).map(g=>g.name),u:Date.now()};
     save();close();
   };
-  if($("#rm"))$("#rm").onclick=()=>{if(confirm("Remove this entry?")){delete log[key];save();close()}};
+  if($("#rm"))$("#rm").onclick=()=>{if(confirm("Remove this entry?")){log[key]={del:1,u:Date.now()};save();close()}};
   // external ratings
   const setSc=(id,v)=>{const el=s.querySelector(id);if(el)el.querySelector("b").textContent=v};
   if(imdb&&keys.omdb){
@@ -226,7 +240,34 @@ async function openDetail(type,id){
   }else{setSc("#sci","–");setSc("#scr","–")}
 }
 function close(){$("#modal").classList.remove("open");document.body.style.overflow="";render()}
-render();
+let st="",sy;
+const sbH=()=>({apikey:keys.sbk,...(keys.sbk.startsWith("eyJ")?{Authorization:"Bearer "+keys.sbk}:{}),"Content-Type":"application/json"});
+async function sync(){
+  if(!keys.sbu||!keys.sbk||!keys.code)return;
+  const base=keys.sbu.trim().replace(/\/rest\/v1\/?$/,"").replace(/\/$/,"")+"/rest/v1/diary";
+  try{
+    const r=await fetch(base+"?id=eq."+encodeURIComponent(keys.code)+"&select=data",{headers:sbH()});
+    if(!r.ok)throw new Error("pull "+r.status);
+    const rows=await r.json();const m={...(rows[0]?rows[0].data:{})};
+    for(const k in log)if(!m[k]||(log[k].u||0)>=(m[k].u||0))m[k]=log[k];
+    log=m;store.set("mw_log",log);
+    const p=await fetch(base,{method:"POST",headers:{...sbH(),Prefer:"resolution=merge-duplicates"},body:JSON.stringify({id:keys.code,data:log,updated_at:new Date().toISOString()})});
+    if(!p.ok)throw new Error("push "+p.status);
+    st="Synced "+new Date().toLocaleTimeString();
+  }catch(e){st="Sync failed ("+e.message+"). Check the URL, key and table."}
+  const el=$("#vmsg");if(el)el.textContent=st;
+  if(tab==="diary")render();
+}
+function queueSync(){clearTimeout(sy);sy=setTimeout(sync,1200)}
+async function backfill(){
+  let ch=0;
+  for(const [key,v] of Object.entries(log)){
+    if(v.del||v.genres||!keys.tmdb)continue;
+    try{const [t,id]=key.split(":");const d=await tmdb(t+"/"+id);v.genres=(d.genres||[]).map(g=>g.name);ch=1}catch(e){break}
+  }
+  if(ch){store.set("mw_log",log);if(tab==="diary")render()}
+}
+render();sync().then(backfill);
 </script>
 </body>
 </html>
