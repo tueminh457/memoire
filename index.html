@@ -2,89 +2,48 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Memento Watch</title>
+<title>mémoire</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Memento Watch">
-<meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=IM+Fell+English:ital@0;1&display=swap">
-<style>
-:root{--bg:#050505;--panel:#0d0d0d;--ink:#ece6df;--dim:#8d857d;--line:#3a3532;--blood:#a3141c;--blood2:#d4262f;--serif:"Cormorant Garamond","Times New Roman",serif;--body:"IM Fell English",Georgia,serif}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.5}
-body{padding:env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom));min-height:100vh;
-background:radial-gradient(ellipse at top,#1a0507 0,transparent 55%),var(--bg)}
-header{text-align:center;padding:26px 16px 8px}
-header h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,11vw,64px);letter-spacing:.04em;margin:0;line-height:1}
-header h1 em{color:var(--blood2);font-style:italic}
-.sub{color:var(--dim);font-style:italic;font-size:15px;margin-top:6px}
-.orn{color:var(--ink);text-align:center;letter-spacing:.6em;font-size:14px;margin:10px 0}
-main{max-width:760px;margin:0 auto;padding:0 14px}
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#000;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
-nav button{flex:1;background:none;border:0;color:var(--dim);font:600 19px var(--serif);padding:16px 4px;cursor:pointer}
-nav button.on{color:var(--ink);box-shadow:inset 0 2px var(--blood)}
-input,textarea,select,button{font-family:inherit}
-.in{width:100%;background:var(--panel);border:1px solid var(--line);color:var(--ink);padding:12px 14px;font-size:17px;border-radius:2px}
-.in:focus,button:focus-visible{outline:1px solid var(--blood2)}
-.btn{background:var(--blood);color:#fff;border:1px solid var(--blood2);padding:11px 18px;font:600 18px var(--serif);cursor:pointer;border-radius:2px}
-.btn.ghost{background:none;border-color:var(--line);color:var(--ink)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:12px;margin-top:14px}
-.card{cursor:pointer;position:relative;border:1px solid var(--line);background:var(--panel)}
-.card img,.ph{width:100%;aspect-ratio:2/3;object-fit:cover;display:block;filter:grayscale(.35) contrast(1.05)}
-.ph{background:#151515;display:flex;align-items:center;justify-content:center;color:var(--dim);padding:6px;text-align:center;font-size:13px}
-.card .t{font-size:13px;padding:5px 6px;line-height:1.2}
-.tag{position:absolute;top:4px;left:4px;background:#000c;border:1px solid var(--line);font-size:11px;padding:0 5px}
-.seen{position:absolute;top:4px;right:4px;color:var(--blood2);font-size:15px;text-shadow:0 0 4px #000}
-.row{display:flex;gap:12px;border-bottom:1px solid var(--line);padding:12px 0;cursor:pointer}
-.row img,.row .ph{width:64px;flex:none;border:1px solid var(--line)}
-.row h3{margin:0;font:600 22px/1.1 var(--serif)}
-.row .m{color:var(--dim);font-size:14px}
-.row p{margin:4px 0 0;font-style:italic;color:#c9c0b6;font-size:15px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.stars{color:var(--blood2);letter-spacing:.1em}
-.chips{display:flex;gap:8px;margin:12px 0}
-.chip{background:none;border:1px solid var(--line);color:var(--dim);padding:6px 14px;font:600 17px var(--serif);cursor:pointer;border-radius:20px}
-.chip.on{border-color:var(--blood2);color:var(--ink)}
-.empty{text-align:center;color:var(--dim);font-style:italic;padding:44px 20px}
-.modal{position:fixed;inset:0;background:#000d;z-index:10;overflow:auto;display:none}
-.modal.open{display:block}
-.sheet{max-width:640px;margin:0 auto;background:var(--bg);min-height:100%;border-left:1px solid var(--line);border-right:1px solid var(--line);padding:calc(14px + env(safe-area-inset-top)) 16px 40px;position:relative}
-.x{position:absolute;right:12px;top:calc(8px + env(safe-area-inset-top));background:none;border:0;color:var(--ink);font-size:30px;cursor:pointer}
-.hero{display:flex;gap:14px;margin-top:26px}
-.hero img{width:120px;border:1px solid var(--line);flex:none;align-self:flex-start}
-.hero h2{font:600 30px/1.05 var(--serif);margin:0}
-.scores{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
-.sc{border:1px solid var(--line);padding:6px 12px;text-align:center;min-width:76px}
-.sc b{display:block;font:600 24px var(--serif);color:var(--ink)}
-.sc span{font-size:12px;color:var(--dim)}
-label{display:block;color:var(--dim);font-style:italic;margin:16px 0 6px}
-.pick{display:flex;gap:2px}
-.pick{align-items:center}
-.pick button{border:0;font-size:38px;cursor:pointer;padding:0 4px;line-height:1.1;color:transparent;background-color:transparent;background-image:linear-gradient(90deg,var(--blood2) var(--f,0%),#4a4440 var(--f,0%));-webkit-background-clip:text;background-clip:text}
-.n10{width:74px;margin-left:12px;text-align:center;font-size:20px}
-.filters{display:flex;gap:8px;margin:0 0 10px}.filters select{flex:1}
-textarea.in{min-height:150px;resize:vertical}
-.acts{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
-.note{font-size:14px;color:var(--dim);margin:8px 0}
-a{color:var(--blood2)}
-.hide{display:none}
-</style>
+<meta name="apple-mobile-web-app-title" content="mémoire">
+<meta name="theme-color" content="#060606">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..700&family=EB+Garamond:ital,wght@0,400..600;1,400..600&display=swap">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="star" viewBox="0 0 24 24"><path d="M12 0C12.7 7 17 11.3 24 12C17 12.7 12.7 17 12 24C11.3 17 7 12.7 0 12C7 11.3 11.3 7 12 0Z" fill="currentColor"/></symbol>
+<symbol id="corner" viewBox="0 0 120 120"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+<path d="M8 8C8 52 34 66 58 58C76 52 74 30 56 28C44 27 38 40 48 46"/><path d="M8 8C52 8 66 34 58 58"/>
+<path d="M8 64C22 64 28 78 20 86C14 92 6 86 10 80"/><path d="M64 8C64 22 78 28 86 20C92 14 86 6 80 10"/></g>
+<g fill="currentColor"><path d="M30 26C22 20 22 12 28 8C34 14 34 20 30 26Z"/><path d="M26 30C20 38 12 38 8 32C14 26 20 26 26 30Z"/>
+<circle cx="8" cy="8" r="3.5"/><circle cx="48" cy="46" r="2.5"/><path transform="translate(80 80) scale(.6)" d="M12 0C12.7 7 17 11.3 24 12C17 12.7 12.7 17 12 24C11.3 17 7 12.7 0 12C7 11.3 11.3 7 12 0Z"/></g></symbol>
+<symbol id="dv" viewBox="0 0 300 20"><g stroke="currentColor" stroke-width="1" fill="none"><path d="M10 10H116M184 10H290"/></g>
+<g fill="currentColor"><path transform="translate(138 0) scale(.83)" d="M12 0C12.7 7 17 11.3 24 12C17 12.7 12.7 17 12 24C11.3 17 7 12.7 0 12C7 11.3 11.3 7 12 0Z"/><circle cx="126" cy="10" r="2"/><circle cx="174" cy="10" r="2"/><circle cx="5" cy="10" r="2"/><circle cx="295" cy="10" r="2"/></g></symbol>
+</defs></svg>
+<svg class="corner tl" aria-hidden="true"><use href="#corner"/></svg>
+<svg class="corner tr" aria-hidden="true"><use href="#corner"/></svg>
+<svg class="corner bl" aria-hidden="true"><use href="#corner"/></svg>
+<svg class="corner br" aria-hidden="true"><use href="#corner"/></svg>
+<svg class="ss l" aria-hidden="true"><use href="#star"/></svg>
+<svg class="ss r" aria-hidden="true"><use href="#star"/></svg>
+<div class="rail" aria-hidden="true"><span id="railn">0</span></div>
 <header>
-  <div class="orn">✦ ✦ ✦</div>
-  <h1>Memento <em>Watch</em></h1>
-  <div class="sub">every film, every series, every last thought</div>
+  <svg class="star" aria-hidden="true"><use href="#star"/></svg>
+  <div class="lock"><span class="side l">since:<br>2026</span><h1>mémoire</h1><span class="side r">fleeting<br>eternity</span></div>
+  <p class="sub">every film, every series, every last thought</p>
+  <svg class="dv" aria-hidden="true"><use href="#dv"/></svg>
 </header>
 <main id="app"></main>
 <nav>
-  <button data-t="diary" class="on">Diary</button>
-  <button data-t="search">Search</button>
-  <button data-t="discover">Discover</button>
-  <button data-t="vault">Vault</button>
+  <button data-t="diary" class="on">diary</button>
+  <button data-t="search">search</button>
+  <button data-t="discover">discover</button>
+  <button data-t="vault">vault</button>
 </nav>
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
-
 <script>
 const $=s=>document.querySelector(s);
 const IMG="https://image.tmdb.org/t/p/";
@@ -121,6 +80,7 @@ function render(){
   else if(tab==="discover"){a.innerHTML=`<div class="orn">✦ Trending this week ✦</div><div id="res" class="empty">Summoning…</div>`;loadTrending()}
   else a.innerHTML=vaultView();
   bind();
+  $("#railn").textContent=Object.values(log).filter(v=>!v.del).length;
 }
 function gridHTML(list,empty){
   if(!list.length)return`<div class="empty">${empty}</div>`;
@@ -167,7 +127,7 @@ document.addEventListener("click",e=>{
   const id=e.target.id;
   if(id==="sk"){keys={tmdb:$("#kt").value.trim(),omdb:$("#ko").value.trim(),sbu:$("#su").value.trim(),sbk:$("#sb").value.trim(),code:$("#sc").value.trim()};store.set("mw_keys",keys);$("#vmsg").textContent="Saved.";sync()}
   if(id==="gc")$("#sc").value=crypto.randomUUID().replace(/-/g,"");
-  if(id==="ex"){const b=new Blob([JSON.stringify(log,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="memento-watch-backup.json";a.click()}
+  if(id==="ex"){const b=new Blob([JSON.stringify(log,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="memoire-backup.json";a.click()}
   if(id==="im")$("#fi").click();
 });
 document.addEventListener("change",e=>{
@@ -211,7 +171,7 @@ async function openDetail(type,id){
   s.innerHTML=`<button class="x" aria-label="Close">×</button>
   <div class="hero">${d.poster_path?`<img src="${IMG}w342${d.poster_path}" alt="">`:""}<div><h2>${esc(title)}</h2><div class="note">${esc(meta)}</div>${d.tagline?`<div class="note"><i>${esc(d.tagline)}</i></div>`:""}</div></div>
   <div class="scores"><div class="sc"><b>${d.vote_average?d.vote_average.toFixed(1):"–"}</b><span>TMDB</span></div><div class="sc" id="sci"><b>…</b><span>IMDb</span></div><div class="sc" id="scr"><b>…</b><span>Rotten Tomatoes</span></div></div>
-  <p>${esc(d.overview||"No synopsis available.")}</p>
+  <p class="dc">${esc(d.overview||"No synopsis available.")}</p>
   <div class="orn">✦</div>
   <label>Your rating (tap a star's left half for .5, or type /10)</label><div class="pick" id="pick">${[1,2,3,4,5].map(n=>`<button data-n="${n}" aria-label="${n} stars">✦</button>`).join("")}<input id="n10" class="in n10" type="number" min="0" max="10" step="1" placeholder="/10" value="${rating?rating*2:""}"><span class="note">&nbsp;/ 10</span></div>
   <label>Date finished</label><input type="date" id="dt" class="in" value="${saved.date||today}">
