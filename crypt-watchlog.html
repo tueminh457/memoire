@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Memento Watch</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Memento Watch">
+<meta name="theme-color" content="#000000">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=IM+Fell+English:ital@0;1&display=swap">
+<style>
+:root{--bg:#050505;--panel:#0d0d0d;--ink:#ece6df;--dim:#8d857d;--line:#3a3532;--blood:#a3141c;--blood2:#d4262f;--serif:"Cormorant Garamond","Times New Roman",serif;--body:"IM Fell English",Georgia,serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.5}
+body{padding:env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom));min-height:100vh;
+background:radial-gradient(ellipse at top,#1a0507 0,transparent 55%),var(--bg)}
+header{text-align:center;padding:26px 16px 8px}
+header h1{font-family:var(--serif);font-weight:400;font-size:clamp(40px,11vw,64px);letter-spacing:.04em;margin:0;line-height:1}
+header h1 em{color:var(--blood2);font-style:italic}
+.sub{color:var(--dim);font-style:italic;font-size:15px;margin-top:6px}
+.orn{color:var(--ink);text-align:center;letter-spacing:.6em;font-size:14px;margin:10px 0}
+main{max-width:760px;margin:0 auto;padding:0 14px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#000;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;background:none;border:0;color:var(--dim);font:600 19px var(--serif);padding:16px 4px;cursor:pointer}
+nav button.on{color:var(--ink);box-shadow:inset 0 2px var(--blood)}
+input,textarea,select,button{font-family:inherit}
+.in{width:100%;background:var(--panel);border:1px solid var(--line);color:var(--ink);padding:12px 14px;font-size:17px;border-radius:2px}
+.in:focus,button:focus-visible{outline:1px solid var(--blood2)}
+.btn{background:var(--blood);color:#fff;border:1px solid var(--blood2);padding:11px 18px;font:600 18px var(--serif);cursor:pointer;border-radius:2px}
+.btn.ghost{background:none;border-color:var(--line);color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:12px;margin-top:14px}
+.card{cursor:pointer;position:relative;border:1px solid var(--line);background:var(--panel)}
+.card img,.ph{width:100%;aspect-ratio:2/3;object-fit:cover;display:block;filter:grayscale(.35) contrast(1.05)}
+.ph{background:#151515;display:flex;align-items:center;justify-content:center;color:var(--dim);padding:6px;text-align:center;font-size:13px}
+.card .t{font-size:13px;padding:5px 6px;line-height:1.2}
+.tag{position:absolute;top:4px;left:4px;background:#000c;border:1px solid var(--line);font-size:11px;padding:0 5px}
+.seen{position:absolute;top:4px;right:4px;color:var(--blood2);font-size:15px;text-shadow:0 0 4px #000}
+.row{display:flex;gap:12px;border-bottom:1px solid var(--line);padding:12px 0;cursor:pointer}
+.row img,.row .ph{width:64px;flex:none;border:1px solid var(--line)}
+.row h3{margin:0;font:600 22px/1.1 var(--serif)}
+.row .m{color:var(--dim);font-size:14px}
+.row p{margin:4px 0 0;font-style:italic;color:#c9c0b6;font-size:15px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.stars{color:var(--blood2);letter-spacing:.1em}
+.chips{display:flex;gap:8px;margin:12px 0}
+.chip{background:none;border:1px solid var(--line);color:var(--dim);padding:6px 14px;font:600 17px var(--serif);cursor:pointer;border-radius:20px}
+.chip.on{border-color:var(--blood2);color:var(--ink)}
+.empty{text-align:center;color:var(--dim);font-style:italic;padding:44px 20px}
+.modal{position:fixed;inset:0;background:#000d;z-index:10;overflow:auto;display:none}
+.modal.open{display:block}
+.sheet{max-width:640px;margin:0 auto;background:var(--bg);min-height:100%;border-left:1px solid var(--line);border-right:1px solid var(--line);padding:calc(14px + env(safe-area-inset-top)) 16px 40px;position:relative}
+.x{position:absolute;right:12px;top:calc(8px + env(safe-area-inset-top));background:none;border:0;color:var(--ink);font-size:30px;cursor:pointer}
+.hero{display:flex;gap:14px;margin-top:26px}
+.hero img{width:120px;border:1px solid var(--line);flex:none;align-self:flex-start}
+.hero h2{font:600 30px/1.05 var(--serif);margin:0}
+.scores{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.sc{border:1px solid var(--line);padding:6px 12px;text-align:center;min-width:76px}
+.sc b{display:block;font:600 24px var(--serif);color:var(--ink)}
+.sc span{font-size:12px;color:var(--dim)}
+label{display:block;color:var(--dim);font-style:italic;margin:16px 0 6px}
+.pick{display:flex;gap:2px}
+.pick button{background:none;border:0;color:#4a4440;font-size:34px;cursor:pointer;padding:0 5px}
+.pick button.on{color:var(--blood2)}
+textarea.in{min-height:150px;resize:vertical}
+.acts{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+.note{font-size:14px;color:var(--dim);margin:8px 0}
+a{color:var(--blood2)}
+.hide{display:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="orn">✦ ✦ ✦</div>
+  <h1>Memento <em>Watch</em></h1>
+  <div class="sub">every film, every series, every last thought</div>
+</header>
+<main id="app"></main>
+<nav>
+  <button data-t="diary" class="on">Diary</button>
+  <button data-t="search">Search</button>
+  <button data-t="discover">Discover</button>
+  <button data-t="vault">Vault</button>
+</nav>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const IMG="https://image.tmdb.org/t/p/";
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let keys=store.get("mw_keys",{tmdb:"",omdb:""});
+let log=store.get("mw_log",{});
+let tab="diary",filter="all",results=[],query="";
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const starStr=n=>"✦".repeat(Math.floor(n))+(n%1?"✧":"");
+const save=()=>store.set("mw_log",log);
+
+async function tmdb(path,params={}){
+  if(!keys.tmdb)throw new Error("Add your TMDB key in the Vault tab first.");
+  const key=keys.tmdb.trim();
+  const q=new URLSearchParams({...params});
+  const opts={};
+  if(key.length>60)opts.headers={Authorization:"Bearer "+key};else q.set("api_key",key);
+  const r=await fetch("https://api.themoviedb.org/3/"+path+"?"+q,opts);
+  if(!r.ok)throw new Error("TMDB said no ("+r.status+"). Check your key.");
+  return r.json();
+}
+function norm(x){
+  const type=x.media_type||(x.title?"movie":"tv");
+  return{id:x.id,type,title:x.title||x.name,year:(x.release_date||x.first_air_date||"").slice(0,4),poster:x.poster_path,overview:x.overview,tm:x.vote_average};
+}
+const k=i=>i.type+":"+i.id;
+
+function render(){
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));
+  const a=$("#app");
+  if(tab==="diary")a.innerHTML=diaryView();
+  else if(tab==="search")a.innerHTML=`<div class="orn">✦</div><input id="q" class="in" placeholder="Search a film or series…" value="${esc(query)}" enterkeyhint="search"><div id="res">${gridHTML(results,"Type a title above to begin.")}</div>`,
+    $("#q").addEventListener("keydown",e=>{if(e.key==="Enter")doSearch()});
+  else if(tab==="discover"){a.innerHTML=`<div class="orn">✦ Trending this week ✦</div><div id="res" class="empty">Summoning…</div>`;loadTrending()}
+  else a.innerHTML=vaultView();
+  bind();
+}
+function gridHTML(list,empty){
+  if(!list.length)return`<div class="empty">${empty}</div>`;
+  return`<div class="grid">${list.map(i=>`<div class="card" data-k="${k(i)}"><span class="tag">${i.type==="tv"?"Series":"Film"}</span>${log[k(i)]?'<span class="seen">✦</span>':""}${i.poster?`<img loading="lazy" src="${IMG}w342${i.poster}" alt="">`:`<div class="ph">${esc(i.title)}</div>`}<div class="t">${esc(i.title)} <span style="color:var(--dim)">${i.year}</span></div></div>`).join("")}</div>`;
+}
+let cache={};
+function bind(){
+  document.querySelectorAll("[data-k]").forEach(el=>el.onclick=()=>{
+    const key=el.dataset.k;const [type,id]=key.split(":");
+    openDetail(type,id);
+  });
+  document.querySelectorAll("[data-f]").forEach(el=>el.onclick=()=>{filter=el.dataset.f;render()});
+}
+function diaryView(){
+  let items=Object.entries(log).map(([key,v])=>({key,...v}));
+  const total=items.length;
+  if(filter!=="all")items=items.filter(i=>i.type===filter);
+  items.sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+  const chips=[["all","All"],["movie","Films"],["tv","Series"]].map(([f,l])=>`<button class="chip ${filter===f?"on":""}" data-f="${f}">${l}</button>`).join("");
+  const rows=items.map(i=>`<div class="row" data-k="${i.key}">${i.poster?`<img src="${IMG}w185${i.poster}" alt="">`:`<div class="ph">?</div>`}<div><h3>${esc(i.title)}</h3><div class="m">${i.type==="tv"?"Series":"Film"} · ${i.year||""} · ${esc(i.date||"")}</div><div class="stars">${i.rating?starStr(i.rating):""}</div>${i.note?`<p>${esc(i.note)}</p>`:""}</div></div>`).join("");
+  return`<div class="orn">✦ ${total} remembered ✦</div><div class="chips">${chips}</div>${rows||`<div class="empty">Nothing here yet. Find something in Search and log it.</div>`}`;
+}
+function vaultView(){
+  return`<div class="orn">✦ Vault ✦</div>
+  <label>TMDB key (required, free at themoviedb.org/settings/api)</label><input id="kt" class="in" value="${esc(keys.tmdb)}" autocapitalize="off" autocomplete="off">
+  <label>OMDb key (optional, gives IMDb and Rotten Tomatoes scores, free at omdbapi.com/apikey.aspx)</label><input id="ko" class="in" value="${esc(keys.omdb)}" autocapitalize="off" autocomplete="off">
+  <div class="acts"><button class="btn" id="sk">Save keys</button></div>
+  <label>Your diary lives in this browser only. Back it up now and then.</label>
+  <div class="acts"><button class="btn ghost" id="ex">Export backup</button><button class="btn ghost" id="im">Import backup</button><input type="file" id="fi" class="hide" accept=".json"></div>
+  <p class="note" id="vmsg"></p>`;
+}
+document.addEventListener("click",e=>{
+  const id=e.target.id;
+  if(id==="sk"){keys={tmdb:$("#kt").value.trim(),omdb:$("#ko").value.trim()};store.set("mw_keys",keys);$("#vmsg").textContent="Keys saved."}
+  if(id==="ex"){const b=new Blob([JSON.stringify(log,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="memento-watch-backup.json";a.click()}
+  if(id==="im")$("#fi").click();
+});
+document.addEventListener("change",e=>{
+  if(e.target.id==="fi"){const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{log={...log,...JSON.parse(t)};save();$("#vmsg").textContent="Backup restored."}catch(x){$("#vmsg").textContent="That file could not be read."}})}
+});
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
+
+async function doSearch(){
+  query=$("#q").value.trim();if(!query)return;
+  $("#res").innerHTML='<div class="empty">Searching the archives…</div>';
+  try{
+    const d=await tmdb("search/multi",{query,include_adult:"false"});
+    results=d.results.filter(x=>x.media_type==="movie"||x.media_type==="tv").map(norm);
+    results.forEach(r=>cache[k(r)]=r);
+    $("#res").innerHTML=gridHTML(results,"No results. Try another spelling.");bind();
+  }catch(e){$("#res").innerHTML=`<div class="empty">${esc(e.message)}</div>`}
+}
+async function loadTrending(){
+  try{
+    const d=await tmdb("trending/all/week");
+    const list=d.results.filter(x=>x.media_type==="movie"||x.media_type==="tv").map(norm);
+    list.forEach(r=>cache[k(r)]=r);
+    $("#res").innerHTML=gridHTML(list,"Nothing trending.");bind();
+  }catch(e){$("#res").innerHTML=`<div class="empty">${esc(e.message)}</div>`}
+}
+
+async function openDetail(type,id){
+  const key=type+":"+id;
+  const m=$("#modal"),s=$("#sheet");
+  m.classList.add("open");document.body.style.overflow="hidden";
+  s.innerHTML='<button class="x" aria-label="Close">×</button><div class="empty">Opening the casket…</div>';
+  s.querySelector(".x").onclick=close;
+  let d;
+  try{d=await tmdb(type+"/"+id,{append_to_response:"external_ids"})}catch(e){s.innerHTML=`<button class="x">×</button><div class="empty">${esc(e.message)}</div>`;s.querySelector(".x").onclick=close;return}
+  const imdb=d.imdb_id||(d.external_ids&&d.external_ids.imdb_id);
+  const title=d.title||d.name,year=(d.release_date||d.first_air_date||"").slice(0,4);
+  const saved=log[key]||{};
+  let rating=saved.rating||0;
+  const meta=[type==="tv"?"Series":"Film",year,d.runtime?d.runtime+" min":"",d.number_of_seasons?d.number_of_seasons+" season"+(d.number_of_seasons>1?"s":""):"",(d.genres||[]).map(g=>g.name).join(", ")].filter(Boolean).join(" · ");
+  const today=new Date().toISOString().slice(0,10);
+  s.innerHTML=`<button class="x" aria-label="Close">×</button>
+  <div class="hero">${d.poster_path?`<img src="${IMG}w342${d.poster_path}" alt="">`:""}<div><h2>${esc(title)}</h2><div class="note">${esc(meta)}</div>${d.tagline?`<div class="note"><i>${esc(d.tagline)}</i></div>`:""}</div></div>
+  <div class="scores"><div class="sc"><b>${d.vote_average?d.vote_average.toFixed(1):"–"}</b><span>TMDB</span></div><div class="sc" id="sci"><b>…</b><span>IMDb</span></div><div class="sc" id="scr"><b>…</b><span>Rotten Tomatoes</span></div></div>
+  <p>${esc(d.overview||"No synopsis available.")}</p>
+  <div class="orn">✦</div>
+  <label>Your rating</label><div class="pick" id="pick">${[1,2,3,4,5].map(n=>`<button data-n="${n}">✦</button>`).join("")}</div>
+  <label>Date finished</label><input type="date" id="dt" class="in" value="${saved.date||today}">
+  <label>Your thoughts</label><textarea id="nt" class="in" placeholder="What stayed with you?">${esc(saved.note||"")}</textarea>
+  <div class="acts"><button class="btn" id="sv">${saved.date?"Update entry":"Log it"}</button>${saved.date?'<button class="btn ghost" id="rm">Remove</button>':""}</div>`;
+  s.querySelector(".x").onclick=close;
+  const paint=()=>s.querySelectorAll("#pick button").forEach(b=>b.classList.toggle("on",+b.dataset.n<=rating));
+  paint();
+  s.querySelectorAll("#pick button").forEach(b=>b.onclick=()=>{const n=+b.dataset.n;rating=(rating===n)?n-0.5:(rating===n-0.5?0:n);
+    s.querySelectorAll("#pick button").forEach(x=>x.classList.toggle("on",+x.dataset.n<=Math.ceil(rating)));
+    s.querySelector("#pick").title=rating?rating+" / 5":"";});
+  $("#sv").onclick=()=>{
+    log[key]={type,id:+id,title,year,poster:d.poster_path,rating,date:$("#dt").value||today,note:$("#nt").value.trim()};
+    save();close();
+  };
+  if($("#rm"))$("#rm").onclick=()=>{if(confirm("Remove this entry?")){delete log[key];save();close()}};
+  // external ratings
+  const setSc=(id,v)=>{const el=s.querySelector(id);if(el)el.querySelector("b").textContent=v};
+  if(imdb&&keys.omdb){
+    try{
+      const r=await(await fetch("https://www.omdbapi.com/?i="+imdb+"&apikey="+keys.omdb)).json();
+      setSc("#sci",r.imdbRating&&r.imdbRating!=="N/A"?r.imdbRating:"–");
+      const rt=(r.Ratings||[]).find(x=>x.Source==="Rotten Tomatoes");
+      setSc("#scr",rt?rt.Value:"–");
+    }catch(e){setSc("#sci","–");setSc("#scr","–")}
+  }else{setSc("#sci","–");setSc("#scr","–")}
+}
+function close(){$("#modal").classList.remove("open");document.body.style.overflow="";render()}
+render();
+</script>
+</body>
+</html>
