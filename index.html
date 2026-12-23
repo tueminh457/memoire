@@ -10,31 +10,31 @@
 <meta name="theme-color" content="#060606">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..700&family=EB+Garamond:ital,wght@0,400..600;1,400..600&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="star" viewBox="0 0 24 24"><path d="M12 0C12.7 7 17 11.3 24 12C17 12.7 12.7 17 12 24C11.3 17 7 12.7 0 12C7 11.3 11.3 7 12 0Z" fill="currentColor"/></symbol>
-<symbol id="corner" viewBox="0 0 120 120"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-<path d="M8 8C8 52 34 66 58 58C76 52 74 30 56 28C44 27 38 40 48 46"/><path d="M8 8C52 8 66 34 58 58"/>
-<path d="M8 64C22 64 28 78 20 86C14 92 6 86 10 80"/><path d="M64 8C64 22 78 28 86 20C92 14 86 6 80 10"/></g>
-<g fill="currentColor"><path d="M30 26C22 20 22 12 28 8C34 14 34 20 30 26Z"/><path d="M26 30C20 38 12 38 8 32C14 26 20 26 26 30Z"/>
-<circle cx="8" cy="8" r="3.5"/><circle cx="48" cy="46" r="2.5"/><path transform="translate(80 80) scale(.6)" d="M12 0C12.7 7 17 11.3 24 12C17 12.7 12.7 17 12 24C11.3 17 7 12.7 0 12C7 11.3 11.3 7 12 0Z"/></g></symbol>
 <symbol id="dv" viewBox="0 0 300 20"><g stroke="currentColor" stroke-width="1" fill="none"><path d="M10 10H116M184 10H290"/></g>
 <g fill="currentColor"><path transform="translate(138 0) scale(.83)" d="M12 0C12.7 7 17 11.3 24 12C17 12.7 12.7 17 12 24C11.3 17 7 12.7 0 12C7 11.3 11.3 7 12 0Z"/><circle cx="126" cy="10" r="2"/><circle cx="174" cy="10" r="2"/><circle cx="5" cy="10" r="2"/><circle cx="295" cy="10" r="2"/></g></symbol>
 </defs></svg>
-<svg class="corner tl" aria-hidden="true"><use href="#corner"/></svg>
-<svg class="corner tr" aria-hidden="true"><use href="#corner"/></svg>
-<svg class="corner bl" aria-hidden="true"><use href="#corner"/></svg>
-<svg class="corner br" aria-hidden="true"><use href="#corner"/></svg>
-<svg class="ss l" aria-hidden="true"><use href="#star"/></svg>
-<svg class="ss r" aria-hidden="true"><use href="#star"/></svg>
+<div class="edge l" aria-hidden="true"></div><div class="edge r" aria-hidden="true"></div>
+<img class="corner tl" src="ornaments/corner.svg" alt="">
+<img class="corner tr" src="ornaments/corner.svg" alt="">
+<img class="corner bl" src="ornaments/corner.svg" alt="">
+<img class="corner br" src="ornaments/corner.svg" alt="">
+<img class="bigvine l" src="ornaments/vine.svg" alt="">
+<img class="bigvine r" src="ornaments/vine.svg" alt="">
 <div class="rail" aria-hidden="true"><span id="railn">0</span></div>
 <header>
-  <svg class="star" aria-hidden="true"><use href="#star"/></svg>
-  <div class="lock"><span class="side l">since:<br>2026</span><h1>mémoire</h1><span class="side r">fleeting<br>eternity</span></div>
-  <p class="sub">every film, every series, every last thought</p>
-  <svg class="dv" aria-hidden="true"><use href="#dv"/></svg>
+  <img class="crest" src="ornaments/crest.svg" alt="">
+  <div class="poster">
+    <img class="vine l" src="ornaments/vine.svg" alt="">
+    <img class="vine r" src="ornaments/vine.svg" alt="">
+    <div class="lock"><span class="side l">since:<br>2026</span><h1>mémoire</h1><span class="side r">fleeting<br>eternity</span></div>
+    <p class="sub">every film, every series, every last thought</p>
+    <svg class="dv" aria-hidden="true"><use href="#dv"/></svg>
+  </div>
 </header>
 <main id="app"></main>
 <nav>
@@ -43,6 +43,7 @@
   <button data-t="discover">discover</button>
   <button data-t="vault">vault</button>
 </nav>
+<img class="foot" src="ornaments/crest.svg" alt="">
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
 <script>
 const $=s=>document.querySelector(s);
@@ -51,8 +52,29 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v)
 let keys=store.get("mw_keys",{tmdb:"1dda12e0dc99c597fe650d3025b01fd4",omdb:"700c1eab"});
 let log=store.get("mw_log",{});
 let tab="diary",filter="all",gf="",rf=0,results=[],query="";
+let qt,seq=0;
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const starStr=n=>"✦".repeat(Math.floor(n))+(n%1?"✧":"");
+const fmt10=r=>r?String(+(r*2).toFixed(2)):"";
+function clean(html){
+  const doc=new DOMParser().parseFromString("<body>"+html+"</body>","text/html");
+  const walk=n=>{let o="";n.childNodes.forEach(c=>{
+    if(c.nodeType===3){o+=esc(c.nodeValue)}
+    else if(c.nodeType===1){
+      const t=c.tagName.toLowerCase(),inner=walk(c),st=(c.getAttribute("style")||"").toLowerCase();
+      let r=inner;
+      if(t==="br")r="<br>";
+      else if(t==="div"||t==="p"){r=(o&&!/<br>$/.test(o)?"<br>":"")+inner}
+      else{
+        const b=t==="b"||t==="strong"||/font-weight:\s*(bold|[6-9]00)/.test(st);
+        const it=t==="i"||t==="em"||/font-style:\s*italic/.test(st);
+        if(b)r="<b>"+r+"</b>";if(it)r="<i>"+r+"</i>";
+      }
+      o+=r;
+    }});return o};
+  return walk(doc.body).replace(/(<br>)+$/,"");
+}
+const noteHTML=i=>i.noteH?clean(i.noteH):esc(i.note||"").replace(/\n/g,"<br>");
 const save=()=>{store.set("mw_log",log);queueSync()};
 
 async function tmdb(path,params={}){
@@ -75,8 +97,12 @@ function render(){
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));
   const a=$("#app");
   if(tab==="diary")a.innerHTML=diaryView();
-  else if(tab==="search")a.innerHTML=`<div class="orn">✦</div><input id="q" class="in" placeholder="Search a film or series…" value="${esc(query)}" enterkeyhint="search"><div id="res">${gridHTML(results,"Type a title above to begin.")}</div>`,
-    $("#q").addEventListener("keydown",e=>{if(e.key==="Enter")doSearch()});
+  else if(tab==="search"){
+    a.innerHTML=`<div class="orn">✦</div><input id="q" class="in" placeholder="Search a film or series…" value="${esc(query)}" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"><div id="res">${gridHTML(results,"Start typing a title.")}</div>`;
+    const q=$("#q");
+    q.addEventListener("input",()=>{query=q.value;clearTimeout(qt);if(query.trim().length<2){seq++;results=[];$("#res").innerHTML=gridHTML([],"Start typing a title.");return}qt=setTimeout(doSearch,350)});
+    q.addEventListener("keydown",e=>{if(e.key==="Enter"){clearTimeout(qt);doSearch();q.blur()}});
+  }
   else if(tab==="discover"){a.innerHTML=`<div class="orn">✦ Trending this week ✦</div><div id="res" class="empty">Summoning…</div>`;loadTrending()}
   else a.innerHTML=vaultView();
   bind();
@@ -105,8 +131,8 @@ function diaryView(){
   items.sort((a,b)=>(b.date||"").localeCompare(a.date||""));
   const genres=[...new Set(all.flatMap(i=>i.genres||[]))].sort();
   const chips=[["all","All"],["movie","Films"],["tv","Series"]].map(([f,l])=>`<button class="chip ${filter===f?"on":""}" data-f="${f}">${l}</button>`).join("");
-  const fl=`<div class="filters"><select id="gf" class="in"><option value="">All genres</option>${genres.map(g=>`<option ${g===gf?"selected":""}>${esc(g)}</option>`).join("")}</select><select id="rf" class="in">${[[0,"Any rating"],[9,"9+ / 10"],[8,"8+ / 10"],[7,"7+ / 10"],[5,"5+ / 10"]].map(([v,l])=>`<option value="${v}" ${v===rf?"selected":""}>${l}</option>`).join("")}</select></div>`;
-  const rows=items.map(i=>`<div class="row" data-k="${i.key}">${i.poster?`<img src="${IMG}w185${i.poster}" alt="">`:`<div class="ph">?</div>`}<div><h3>${esc(i.title)}</h3><div class="m">${i.type==="tv"?"Series":"Film"} · ${i.year||""} · ${esc(i.date||"")}${i.genres&&i.genres.length?" · "+esc(i.genres.slice(0,2).join(", ")):""}</div><div class="stars">${i.rating?starStr(i.rating)+" "+(i.rating*2)+"/10":""}</div>${i.note?`<p>${esc(i.note)}</p>`:""}</div></div>`).join("");
+  const fl=`<div class="filters"><select id="gf" class="in"><option value="">All genres</option>${genres.map(g=>`<option ${g===gf?"selected":""}>${esc(g)}</option>`).join("")}</select><select id="rf" class="in">${[[0,"Any rating"],[9,"9+ / 10"],[8,"8+ / 10"],[7,"7+ / 10"],[6,"6+ / 10"],[5,"5+ / 10"],[4,"4+ / 10"]].map(([v,l])=>`<option value="${v}" ${v===rf?"selected":""}>${l}</option>`).join("")}</select></div>`;
+  const rows=items.map(i=>`<div class="row" data-k="${i.key}">${i.poster?`<img src="${IMG}w185${i.poster}" alt="">`:`<div class="ph">?</div>`}<div><h3>${esc(i.title)}</h3><div class="m">${i.type==="tv"?"Series":"Film"} · ${i.year||""} · ${esc(i.date||"")}${i.genres&&i.genres.length?" · "+esc(i.genres.slice(0,2).join(", ")):""}</div><div class="stars">${i.rating?starStr(i.rating)+" "+fmt10(i.rating)+"/10":""}</div>${(i.noteH||i.note)?`<p>${noteHTML(i)}</p>`:""}</div></div>`).join("");
   return`<div class="orn">✦ ${all.length} remembered ✦</div><div class="chips">${chips}</div>${fl}${rows||`<div class="empty">${all.length?"Nothing matches these filters.":"Nothing here yet. Find something in Search and log it."}</div>`}`;
 }
 function vaultView(){
@@ -136,14 +162,17 @@ document.addEventListener("change",e=>{
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
 
 async function doSearch(){
-  query=$("#q").value.trim();if(!query)return;
-  $("#res").innerHTML='<div class="empty">Searching the archives…</div>';
+  const qe=$("#q");if(!qe)return;
+  query=qe.value;const term=query.trim();if(term.length<2)return;
+  const my=++seq;
+  if(!results.length)$("#res").innerHTML='<div class="empty">Searching the archives…</div>';
   try{
-    const d=await tmdb("search/multi",{query,include_adult:"false"});
+    const d=await tmdb("search/multi",{query:term,include_adult:"false"});
+    if(my!==seq||tab!=="search"||!$("#res"))return;
     results=d.results.filter(x=>x.media_type==="movie"||x.media_type==="tv").map(norm);
     results.forEach(r=>cache[k(r)]=r);
     $("#res").innerHTML=gridHTML(results,"No results. Try another spelling.");bind();
-  }catch(e){$("#res").innerHTML=`<div class="empty">${esc(e.message)}</div>`}
+  }catch(e){if(my===seq&&$("#res"))$("#res").innerHTML=`<div class="empty">${esc(e.message)}</div>`}
 }
 async function loadTrending(){
   try{
@@ -173,18 +202,24 @@ async function openDetail(type,id){
   <div class="scores"><div class="sc"><b>${d.vote_average?d.vote_average.toFixed(1):"–"}</b><span>TMDB</span></div><div class="sc" id="sci"><b>…</b><span>IMDb</span></div><div class="sc" id="scr"><b>…</b><span>Rotten Tomatoes</span></div></div>
   <p class="dc">${esc(d.overview||"No synopsis available.")}</p>
   <div class="orn">✦</div>
-  <label>Your rating (tap a star's left half for .5, or type /10)</label><div class="pick" id="pick">${[1,2,3,4,5].map(n=>`<button data-n="${n}" aria-label="${n} stars">✦</button>`).join("")}<input id="n10" class="in n10" type="number" min="0" max="10" step="1" placeholder="/10" value="${rating?rating*2:""}"><span class="note">&nbsp;/ 10</span></div>
+  <label>Your rating: tap a star (left half for .5), or type a number out of 10 such as 7.5</label><div class="pick" id="pick">${[1,2,3,4,5].map(n=>`<button data-n="${n}" aria-label="${n} stars">✦</button>`).join("")}<input id="n10" class="in n10" type="text" inputmode="decimal" placeholder="/10" value="${fmt10(rating)}" autocomplete="off"><span class="note">&nbsp;/ 10</span></div>
   <label>Date finished</label><input type="date" id="dt" class="in" value="${saved.date||today}">
-  <label>Your thoughts</label><textarea id="nt" class="in" placeholder="What stayed with you?">${esc(saved.note||"")}</textarea>
+  <label>Your thoughts</label><div class="tb"><button type="button" class="b" data-c="bold" aria-label="Bold">B</button><button type="button" class="i" data-c="italic" aria-label="Italic">I</button></div><div id="nt" class="editor" contenteditable="true" role="textbox" aria-multiline="true" data-ph="What stayed with you?">${noteHTML(saved)}</div>
   <div class="acts"><button class="btn" id="sv">${saved.date?"Update entry":"Log it"}</button>${saved.date?'<button class="btn ghost" id="rm">Remove</button>':""}</div>`;
   s.querySelector(".x").onclick=close;
   const n10=s.querySelector("#n10");
-  const paint=()=>s.querySelectorAll("#pick button").forEach(b=>{const n=+b.dataset.n;b.style.setProperty("--f",rating>=n?"100%":rating>=n-0.5?"50%":"0%")});
+  const paint=()=>s.querySelectorAll("#pick button").forEach(b=>{const n=+b.dataset.n;b.style.setProperty("--f",Math.max(0,Math.min(1,rating-(n-1)))*100+"%")});
   paint();
-  s.querySelectorAll("#pick button").forEach(b=>b.onclick=e=>{const n=+b.dataset.n;const v=e.offsetX<b.offsetWidth/2?n-0.5:n;rating=rating===v?0:v;n10.value=rating?rating*2:"";paint()});
-  n10.oninput=()=>{let v=Math.round(parseFloat(n10.value));if(isNaN(v)||v<=0)rating=0;else rating=Math.min(v,10)/2;paint()};
+  s.querySelectorAll("#pick button").forEach(b=>b.onclick=e=>{const n=+b.dataset.n;const v=e.offsetX<b.offsetWidth/2?n-0.5:n;rating=rating===v?0:v;n10.value=fmt10(rating);paint()});
+  n10.oninput=()=>{const v=Math.round(parseFloat(n10.value.replace(",","."))*100)/100;rating=(isNaN(v)||v<=0)?0:Math.min(v,10)/2;paint()};
+  n10.onblur=()=>{n10.value=fmt10(rating)};
+  const ed=s.querySelector("#nt");
+  const syncTb=()=>s.querySelectorAll(".tb button").forEach(b=>{let on=false;try{on=document.queryCommandState(b.dataset.c)}catch(e){}b.classList.toggle("on",on)});
+  s.querySelectorAll(".tb button").forEach(b=>{b.onpointerdown=e=>e.preventDefault();b.onmousedown=e=>e.preventDefault();b.onclick=()=>{ed.focus();document.execCommand(b.dataset.c);syncTb()}});
+  ed.addEventListener("paste",e=>{e.preventDefault();const t=(e.clipboardData||window.clipboardData).getData("text/plain");document.execCommand("insertText",false,t)});
+  document.onselectionchange=syncTb;
   $("#sv").onclick=()=>{
-    log[key]={type,id:+id,title,year,poster:d.poster_path,rating,date:$("#dt").value||today,note:$("#nt").value.trim(),genres:(d.genres||[]).map(g=>g.name),u:Date.now()};
+    log[key]={type,id:+id,title,year,poster:d.poster_path,rating,date:$("#dt").value||today,note:(ed.innerText||"").trim(),noteH:(ed.innerText||"").trim()?clean(ed.innerHTML):"",genres:(d.genres||[]).map(g=>g.name),u:Date.now()};
     save();close();
   };
   if($("#rm"))$("#rm").onclick=()=>{if(confirm("Remove this entry?")){log[key]={del:1,u:Date.now()};save();close()}};
@@ -199,7 +234,7 @@ async function openDetail(type,id){
     }catch(e){setSc("#sci","–");setSc("#scr","–")}
   }else{setSc("#sci","–");setSc("#scr","–")}
 }
-function close(){$("#modal").classList.remove("open");document.body.style.overflow="";render()}
+function close(){document.onselectionchange=null;$("#modal").classList.remove("open");document.body.style.overflow="";render()}
 let st="",sy;
 const sbH=()=>({apikey:keys.sbk,...(keys.sbk.startsWith("eyJ")?{Authorization:"Bearer "+keys.sbk}:{}),"Content-Type":"application/json"});
 async function sync(){
