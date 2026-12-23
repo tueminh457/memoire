@@ -125,3 +125,44 @@ a{color:var(--blood2)}
   .rail span{font:400 18px var(--disp);border:1px solid var(--ink);padding:2px 9px}
 }
 @media(prefers-reduced-motion:reduce){h1{animation:none}}
+
+/* ---- functions: tabs, tags, watches, seasons, stats, update notice (layout only, restyle freely) ---- */
+.seg{margin:14px 0 0}
+.sbox{margin:12px 0}
+.filters{flex-wrap:wrap}
+.filters select{flex:1 1 42%;min-width:0}
+.rw{color:var(--dim);margin-left:10px;font-size:15px;letter-spacing:0}
+.sec{font:500 22px var(--disp);margin:26px 0 6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ysel{width:auto;padding:4px 10px;font-size:18px}
+.tgs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.tg{background:none;border:1px solid var(--line);color:var(--dim);padding:4px 12px;font:500 16px var(--body);cursor:pointer;border-radius:0}
+.tg.on{border-color:var(--ink);color:var(--ink)}
+.tg.on::before{content:"✦ ";color:var(--blood2);font-size:10px}
+.tagadd{display:flex;gap:10px}.tagadd .in{flex:1;min-width:0}
+.vw{border-top:1px solid var(--line);margin-top:18px;padding-top:6px}
+.vw:first-child{border-top:0;margin-top:0}
+.vh{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font:500 20px var(--disp)}
+.link{background:none;border:0;color:var(--blood2);font:italic 16px var(--body);cursor:pointer;padding:6px 0}
+details.ss{border-top:1px solid var(--line);padding:10px 0}
+details.ss summary{cursor:pointer;font:500 19px var(--disp);list-style:none}
+details.ss summary::-webkit-details-marker{display:none}
+details.ss summary::before{content:"✦ ";color:var(--blood2);font-size:11px}
+.sr{float:right;color:var(--blood2);font:500 16px var(--body)}
+.ss .editor{min-height:150px}
+.kpis{display:flex;flex-wrap:wrap;gap:14px;margin:16px 0}
+.kpi{flex:1 1 40%;border:1px solid var(--ink);outline:1px solid var(--line);outline-offset:3px;padding:10px;text-align:center}
+.kpi b{display:block;font:500 28px var(--disp)}
+.kpi span{font-size:14px;color:var(--dim)}
+.bar{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:16px}
+.bar .bl{width:96px;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .bt{flex:1;height:12px;background:#151515;border:1px solid var(--line)}
+.bar .bt i{display:block;height:100%;background:var(--blood2)}
+.bar .bv{width:92px;text-align:right;color:var(--dim);flex:none;font-size:14px}
+.cols{display:flex;align-items:flex-end;gap:6px;height:130px;margin:22px 0 4px;border-bottom:1px solid var(--line)}
+.cols div{flex:1;background:var(--blood2);min-height:2px;position:relative}
+.cols span{position:absolute;top:-18px;left:0;right:0;text-align:center;font-size:12px;color:var(--dim)}
+.clab{display:flex;gap:6px;font-size:12px;color:var(--dim)}.clab span{flex:1;text-align:center}
+#upd{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:60;background:#000;border:1px solid var(--ink);padding:8px 12px;display:flex;gap:12px;align-items:center;font-size:16px;white-space:nowrap}
+#upd button{background:var(--blood);color:#fff;border:1px solid var(--blood2);padding:4px 12px;font:500 16px var(--disp);cursor:pointer}
+#upd #updx{background:none;border:0;font-size:22px;padding:0 4px;color:var(--ink)}
+@media(max-width:420px){nav button{font-size:15px}.bar .bl{width:78px}}

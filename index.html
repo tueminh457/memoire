@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#060606">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..700&family=EB+Garamond:ital,wght@0,400..600;1,400..600&display=swap">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=2026-12-24.1">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -41,40 +41,71 @@
   <button data-t="diary" class="on">diary</button>
   <button data-t="search">search</button>
   <button data-t="discover">discover</button>
+  <button data-t="stats">stats</button>
   <button data-t="vault">vault</button>
 </nav>
 <img class="foot" src="ornaments/crest.svg" alt="">
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
 <script>
+const VERSION="2026-12-24.1";
 const $=s=>document.querySelector(s);
 const IMG="https://image.tmdb.org/t/p/";
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let keys=store.get("mw_keys",{tmdb:"1dda12e0dc99c597fe650d3025b01fd4",omdb:"700c1eab"});
-let log=store.get("mw_log",{});
-let tab="diary",filter="all",gf="",rf=0,results=[],query="";
-let qt,seq=0;
+const PRESET_TAGS=["comfort","cried","rewatch again","mind-blown","slow burn","scary","funny","hidden gem","overrated"];
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const uid=()=>"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const starStr=n=>"✦".repeat(Math.floor(n))+(n%1?"✧":"");
 const fmt10=r=>r?String(+(r*2).toFixed(2)):"";
+const plain=h=>String(h||"").replace(/<br>/g," ").replace(/<[^>]+>/g,"").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"');
+
+/* ---------- data model ----------
+   entry = {type,id,title,year,poster,genres,status:"watched"|"watchlist",
+            views:[{id,date,rating,note,noteH}], seasons:{n:{rating,note,noteH}},
+            tags:[...], added, u}
+   Old entries (rating/date/note at the top level) are converted in memory by migrate().
+   The old top-level fields are kept in sync with the latest watch (mirror) so nothing is lost. */
+function migrate(e){
+  if(!e||e.del)return e;
+  if(!Array.isArray(e.views)){
+    e.views=(e.date||e.rating||e.note||e.noteH)?[{id:"v0",date:e.date||"",rating:e.rating||0,note:e.note||"",noteH:e.noteH||""}]:[];
+  }
+  if(!e.status)e.status="watched";
+  e.seasons=(e.seasons&&typeof e.seasons==="object")?e.seasons:{};
+  e.tags=Array.isArray(e.tags)?e.tags:[];
+  return e;
+}
+const migrateAll=()=>{for(const k in log)migrate(log[k])};
+function latest(e){let b=null;(e.views||[]).forEach(v=>{if(!b||(v.date||"")>=(b.date||""))b=v});return b}
+function titleRating(e){const r=(e.views||[]).map(v=>v.rating).filter(x=>x>0);return r.length?r.reduce((a,b)=>a+b,0)/r.length:0}
+function mirror(e){const l=latest(e);e.rating=l?l.rating:0;e.date=l?l.date:"";e.note=l?l.note:"";e.noteH=l?l.noteH:""}
+
+let keys=store.get("mw_keys",{tmdb:"1dda12e0dc99c597fe650d3025b01fd4",omdb:"700c1eab"});
+let log=store.get("mw_log",{});
+migrateAll();
+let tab="diary",dmode="watched",filter="all",gf="",rf=0,tf="",dsort="new",dq="";
+let statYear=String(new Date().getFullYear());
+let results=[],query="",qt,seq=0,dirty=false,st="",sy,cache={};
+
 function clean(html){
   const doc=new DOMParser().parseFromString("<body>"+html+"</body>","text/html");
   const walk=n=>{let o="";n.childNodes.forEach(c=>{
     if(c.nodeType===3){o+=esc(c.nodeValue)}
     else if(c.nodeType===1){
-      const t=c.tagName.toLowerCase(),inner=walk(c),st=(c.getAttribute("style")||"").toLowerCase();
+      const t=c.tagName.toLowerCase(),inner=walk(c),stl=(c.getAttribute("style")||"").toLowerCase();
       let r=inner;
       if(t==="br")r="<br>";
       else if(t==="div"||t==="p"){r=(o&&!/<br>$/.test(o)?"<br>":"")+inner}
       else{
-        const b=t==="b"||t==="strong"||/font-weight:\s*(bold|[6-9]00)/.test(st);
-        const it=t==="i"||t==="em"||/font-style:\s*italic/.test(st);
+        const b=t==="b"||t==="strong"||/font-weight:\s*(bold|[6-9]00)/.test(stl);
+        const it=t==="i"||t==="em"||/font-style:\s*italic/.test(stl);
         if(b)r="<b>"+r+"</b>";if(it)r="<i>"+r+"</i>";
       }
       o+=r;
     }});return o};
   return walk(doc.body).replace(/(<br>)+$/,"");
 }
-const noteHTML=i=>i.noteH?clean(i.noteH):esc(i.note||"").replace(/\n/g,"<br>");
+const noteHTML=i=>i&&i.noteH?clean(i.noteH):esc((i&&i.note)||"").replace(/\n/g,"<br>");
 const save=()=>{store.set("mw_log",log);queueSync()};
 
 async function tmdb(path,params={}){
@@ -104,37 +135,118 @@ function render(){
     q.addEventListener("keydown",e=>{if(e.key==="Enter"){clearTimeout(qt);doSearch();q.blur()}});
   }
   else if(tab==="discover"){a.innerHTML=`<div class="orn">✦ Trending this week ✦</div><div id="res" class="empty">Summoning…</div>`;loadTrending()}
+  else if(tab==="stats")a.innerHTML=statsView();
   else a.innerHTML=vaultView();
   bind();
-  $("#railn").textContent=Object.values(log).filter(v=>!v.del).length;
+  $("#railn").textContent=Object.values(log).filter(v=>!v.del&&v.status!=="watchlist").length;
 }
 function gridHTML(list,empty){
   if(!list.length)return`<div class="empty">${empty}</div>`;
-  return`<div class="grid">${list.map(i=>`<div class="card" data-k="${k(i)}"><span class="tag">${i.type==="tv"?"Series":"Film"}</span>${log[k(i)]&&!log[k(i)].del?'<span class="seen">✦</span>':""}${i.poster?`<img loading="lazy" src="${IMG}w342${i.poster}" alt="">`:`<div class="ph">${esc(i.title)}</div>`}<div class="t">${esc(i.title)} <span style="color:var(--dim)">${i.year}</span></div></div>`).join("")}</div>`;
+  return`<div class="grid">${list.map(i=>{const e=log[k(i)];const mark=e&&!e.del?`<span class="seen">${e.status==="watchlist"?"◇":"✦"}</span>`:"";return`<div class="card" data-k="${k(i)}"><span class="tag">${i.type==="tv"?"Series":"Film"}</span>${mark}${i.poster?`<img loading="lazy" src="${IMG}w342${i.poster}" alt="">`:`<div class="ph">${esc(i.title)}</div>`}<div class="t">${esc(i.title)} <span style="color:var(--dim)">${i.year}</span></div></div>`}).join("")}</div>`;
 }
-let cache={};
 function bind(){
-  document.querySelectorAll("[data-k]").forEach(el=>el.onclick=()=>{
-    const key=el.dataset.k;const [type,id]=key.split(":");
-    openDetail(type,id);
-  });
+  document.querySelectorAll("[data-k]").forEach(el=>el.onclick=()=>{const [type,id]=el.dataset.k.split(":");openDetail(type,id)});
   document.querySelectorAll("[data-f]").forEach(el=>el.onclick=()=>{filter=el.dataset.f;render()});
-  const g=$("#gf");if(g)g.onchange=()=>{gf=g.value;render()};
-  const r=$("#rf");if(r)r.onchange=()=>{rf=+r.value;render()};
+  document.querySelectorAll("[data-m]").forEach(el=>el.onclick=()=>{dmode=el.dataset.m;gf="";rf=0;tf="";render()});
+  const upd=()=>{const l=$("#dlist");if(!l)return;const r=diaryList();l.innerHTML=r.html;$("#dcount").textContent=r.label;bind()};
+  const hook=(sel,fn,ev)=>{const el=$(sel);if(el)el[ev||"onchange"]=()=>{fn(el);upd()}};
+  hook("#gf",e=>gf=e.value);hook("#rf",e=>rf=+e.value);hook("#tf",e=>tf=e.value);hook("#ds",e=>dsort=e.value);hook("#dq",e=>dq=e.value,"oninput");
+  const ys=$("#ys");if(ys)ys.onchange=()=>{statYear=ys.value;render()};
 }
-function diaryView(){
-  const all=Object.entries(log).filter(([,v])=>!v.del).map(([key,v])=>({key,...v}));
-  let items=all;
+
+/* ---------- diary ---------- */
+function hay(i){
+  return[i.title,(i.genres||[]).join(" "),(i.tags||[]).join(" "),
+    (i.views||[]).map(v=>(v.note||plain(v.noteH))+" "+(v.date||"")).join(" "),
+    Object.values(i.seasons||{}).map(s=>s.note||plain(s.noteH)).join(" ")].join(" ").toLowerCase();
+}
+function sorter(){
+  const ts=e=>e.status==="watchlist"?(e.added||e.u||0):(Date.parse((latest(e)||{}).date)||e.u||0);
+  if(dsort==="old")return(a,b)=>ts(a)-ts(b);
+  if(dsort==="az")return(a,b)=>String(a.title).localeCompare(String(b.title));
+  if(dsort==="high"||dsort==="low"){
+    const d=dsort==="high"?-1:1;
+    return(a,b)=>{const x=titleRating(a),y=titleRating(b);if(!x&&!y)return ts(b)-ts(a);if(!x)return 1;if(!y)return -1;return(x-y)*d||ts(b)-ts(a)};
+  }
+  return(a,b)=>ts(b)-ts(a);
+}
+function diaryList(){
+  let items=Object.entries(log).filter(([,v])=>!v.del).map(([key,v])=>({key,...v}));
+  items=items.filter(i=>(dmode==="watchlist")===(i.status==="watchlist"));
+  const total=items.length;
   if(filter!=="all")items=items.filter(i=>i.type===filter);
   if(gf)items=items.filter(i=>(i.genres||[]).includes(gf));
-  if(rf)items=items.filter(i=>(i.rating||0)*2>=rf);
-  items.sort((a,b)=>(b.date||"").localeCompare(a.date||""));
-  const genres=[...new Set(all.flatMap(i=>i.genres||[]))].sort();
-  const chips=[["all","All"],["movie","Films"],["tv","Series"]].map(([f,l])=>`<button class="chip ${filter===f?"on":""}" data-f="${f}">${l}</button>`).join("");
-  const fl=`<div class="filters"><select id="gf" class="in"><option value="">All genres</option>${genres.map(g=>`<option ${g===gf?"selected":""}>${esc(g)}</option>`).join("")}</select><select id="rf" class="in">${[[0,"Any rating"],[9,"9+ / 10"],[8,"8+ / 10"],[7,"7+ / 10"],[6,"6+ / 10"],[5,"5+ / 10"],[4,"4+ / 10"]].map(([v,l])=>`<option value="${v}" ${v===rf?"selected":""}>${l}</option>`).join("")}</select></div>`;
-  const rows=items.map(i=>`<div class="row" data-k="${i.key}">${i.poster?`<img src="${IMG}w185${i.poster}" alt="">`:`<div class="ph">?</div>`}<div><h3>${esc(i.title)}</h3><div class="m">${i.type==="tv"?"Series":"Film"} · ${i.year||""} · ${esc(i.date||"")}${i.genres&&i.genres.length?" · "+esc(i.genres.slice(0,2).join(", ")):""}</div><div class="stars">${i.rating?starStr(i.rating)+" "+fmt10(i.rating)+"/10":""}</div>${(i.noteH||i.note)?`<p>${noteHTML(i)}</p>`:""}</div></div>`).join("");
-  return`<div class="orn">✦ ${all.length} remembered ✦</div><div class="chips">${chips}</div>${fl}${rows||`<div class="empty">${all.length?"Nothing matches these filters.":"Nothing here yet. Find something in Search and log it."}</div>`}`;
+  if(tf)items=items.filter(i=>(i.tags||[]).includes(tf));
+  if(rf&&dmode==="watched")items=items.filter(i=>titleRating(i)*2>=rf);
+  const q=dq.trim().toLowerCase();
+  if(q)items=items.filter(i=>hay(i).includes(q));
+  items.sort(sorter());
+  const rows=items.map(i=>{
+    const l=latest(i),r=titleRating(i),n=(i.views||[]).length,wl=i.status==="watchlist";
+    const meta=[i.type==="tv"?"Series":"Film",i.year||"",wl?"to watch":(l&&l.date)||"",(i.genres||[]).slice(0,2).join(", ")].filter(Boolean).map(esc).join(" · ");
+    return`<div class="row" data-k="${i.key}">${i.poster?`<img src="${IMG}w185${i.poster}" alt="">`:`<div class="ph">?</div>`}<div><h3>${esc(i.title)}</h3><div class="m">${meta}</div>${(r||n>1)?`<div class="stars">${r?starStr(r)+" "+fmt10(r)+"/10":""}${n>1?`<span class="rw">watched ×${n}</span>`:""}</div>`:""}${(i.tags||[]).length?`<div class="m">${i.tags.map(esc).join(" · ")}</div>`:""}${l&&(l.noteH||l.note)?`<p>${noteHTML(l)}</p>`:""}</div></div>`;
+  }).join("");
+  const empty=total?"Nothing matches these filters.":(dmode==="watchlist"?"Your watchlist is empty. Open any title and choose Add to watchlist.":"Nothing here yet. Find something in Search and log it.");
+  return{html:rows||`<div class="empty">${empty}</div>`,label:dmode==="watchlist"?`${total} to watch`:`${total} remembered`};
 }
+function diaryView(){
+  const ents=Object.entries(log).filter(([,v])=>!v.del).map(([key,v])=>({key,...v}));
+  const nL=ents.filter(i=>i.status==="watchlist").length,nW=ents.length-nL;
+  const pool=ents.filter(i=>(dmode==="watchlist")===(i.status==="watchlist"));
+  const genres=[...new Set(pool.flatMap(i=>i.genres||[]))].sort();
+  const tagsAll=[...new Set(pool.flatMap(i=>i.tags||[]))].sort();
+  const opts=(arr,cur,all)=>`<option value="">${all}</option>`+arr.map(g=>`<option ${g===cur?"selected":""}>${esc(g)}</option>`).join("");
+  const seg=`<div class="chips seg"><button class="chip ${dmode==="watched"?"on":""}" data-m="watched">Watched · ${nW}</button><button class="chip ${dmode==="watchlist"?"on":""}" data-m="watchlist">To watch · ${nL}</button></div>`;
+  const chips=[["all","All"],["movie","Films"],["tv","Series"]].map(([f,l])=>`<button class="chip ${filter===f?"on":""}" data-f="${f}">${l}</button>`).join("");
+  const rate=dmode==="watched"?`<select id="rf" class="in">${[[0,"Any rating"],[9,"9+ / 10"],[8,"8+ / 10"],[7,"7+ / 10"],[6,"6+ / 10"],[5,"5+ / 10"],[4,"4+ / 10"]].map(([v,l])=>`<option value="${v}" ${v===rf?"selected":""}>${l}</option>`).join("")}</select>`:"";
+  const sorts=[["new",dmode==="watched"?"Newest watched":"Newest added"],["old","Oldest first"],["high","Highest rated"],["low","Lowest rated"],["az","Title A–Z"]];
+  const r=diaryList();
+  return`<div class="orn">✦ <span id="dcount">${r.label}</span> ✦</div>${seg}<div class="chips">${chips}</div>
+  <input id="dq" class="in sbox" placeholder="Search titles, notes, tags…" value="${esc(dq)}" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="filters"><select id="gf" class="in">${opts(genres,gf,"All genres")}</select>${rate}<select id="tf" class="in">${opts(tagsAll,tf,"All tags")}</select><select id="ds" class="in">${sorts.map(([v,l])=>`<option value="${v}" ${v===dsort?"selected":""}>${l}</option>`).join("")}</select></div>
+  <div id="dlist">${r.html}</div>`;
+}
+
+/* ---------- stats ---------- */
+function bar(label,val,max,txt){return`<div class="bar"><span class="bl">${esc(label)}</span><span class="bt"><i style="width:${Math.max(2,val/max*100)}%"></i></span><span class="bv">${txt}</span></div>`}
+function statsView(){
+  const ws=Object.values(log).filter(e=>!e.del&&e.status!=="watchlist"&&(e.views||[]).length);
+  if(!ws.length)return`<div class="orn">✦ Stats ✦</div><div class="empty">Log a few titles and your stats will appear here.</div>`;
+  const avg=a=>a.length?(a.reduce((x,y)=>x+y,0)/a.length*2).toFixed(1):"–";
+  const rated=e=>titleRating(e);
+  const films=ws.filter(e=>e.type==="movie"),tv=ws.filter(e=>e.type==="tv");
+  const nViews=ws.reduce((n,e)=>n+e.views.length,0);
+  const allV=ws.flatMap(e=>e.views.map(v=>({...v,e})));
+  const thisYear=String(new Date().getFullYear());
+  const years=[...new Set([thisYear,...allV.map(v=>(v.date||"").slice(0,4)).filter(y=>/^\d{4}$/.test(y))])].sort().reverse();
+  if(!years.includes(statYear))statYear=thisYear;
+  const yv=allV.filter(v=>(v.date||"").startsWith(statYear));
+  const months=Array(12).fill(0);yv.forEach(v=>{const m=+(v.date||"").slice(5,7);if(m>=1&&m<=12)months[m-1]++});
+  const mx=Math.max(1,...months);
+  const g={};ws.forEach(e=>(e.genres||[]).forEach(n=>{const o=g[n]||(g[n]={n:0,s:0,c:0});o.n++;const r=rated(e);if(r){o.s+=r;o.c++}}));
+  const topG=Object.entries(g).sort((a,b)=>b[1].n-a[1].n||a[0].localeCompare(b[0])).slice(0,6);
+  const gm=topG.length?topG[0][1].n:1;
+  const dist=Array(10).fill(0);ws.forEach(e=>{const r=rated(e);if(r)dist[clamp(Math.round(r*2),1,10)-1]++});
+  const dm=Math.max(1,...dist);
+  const ml=["J","F","M","A","M","J","J","A","S","O","N","D"];
+  const rr=ws.map(rated).filter(x=>x>0);
+  return`<div class="orn">✦ Stats ✦</div>
+  <div class="kpis"><div class="kpi"><b>${ws.length}</b><span>titles watched</span></div><div class="kpi"><b>${nViews}</b><span>viewings in total</span></div><div class="kpi"><b>${avg(rr)}</b><span>average rating / 10</span></div><div class="kpi"><b>${yv.length}</b><span>viewings in ${esc(statYear)}</span></div></div>
+  <div class="sec">Films and series</div>
+  ${bar("Films",films.length,Math.max(films.length,tv.length,1),films.length+" · avg "+avg(films.map(rated).filter(x=>x>0)))}
+  ${bar("Series",tv.length,Math.max(films.length,tv.length,1),tv.length+" · avg "+avg(tv.map(rated).filter(x=>x>0)))}
+  <div class="sec">Favourite genres</div>
+  ${topG.length?topG.map(([n,o])=>bar(n,o.n,gm,o.n+(o.c?" · "+(o.s/o.c*2).toFixed(1):""))).join(""):'<div class="empty">No genres yet.</div>'}
+  <div class="sec">Your ratings</div>
+  <div class="cols">${dist.map((n,i)=>`<div style="height:${n/dm*100}%"><span>${n||""}</span></div>`).join("")}</div>
+  <div class="clab">${dist.map((n,i)=>`<span>${i+1}</span>`).join("")}</div>
+  <div class="sec">Watched in <select id="ys" class="in ysel">${years.map(y=>`<option ${y===statYear?"selected":""}>${y}</option>`).join("")}</select></div>
+  <div class="note">${yv.length} viewing${yv.length===1?"":"s"} · ${new Set(yv.map(v=>v.e.type+v.e.id)).size} different title${new Set(yv.map(v=>v.e.type+v.e.id)).size===1?"":"s"}</div>
+  <div class="cols">${months.map(n=>`<div style="height:${n/mx*100}%"><span>${n||""}</span></div>`).join("")}</div>
+  <div class="clab">${ml.map(m=>`<span>${m}</span>`).join("")}</div>`;
+}
+
+/* ---------- vault ---------- */
 function vaultView(){
   const v=x=>esc(keys[x]||"");
   return`<div class="orn">✦ Vault ✦</div>
@@ -147,7 +259,8 @@ function vaultView(){
   <div class="acts"><button class="btn" id="sk">Save and sync</button><button class="btn ghost" id="gc">Make a sync code</button></div>
   <label>Manual backup</label>
   <div class="acts"><button class="btn ghost" id="ex">Export backup</button><button class="btn ghost" id="im">Import backup</button><input type="file" id="fi" class="hide" accept=".json"></div>
-  <p class="note" id="vmsg">${esc(st)}</p>`;
+  <p class="note" id="vmsg">${esc(st)}</p>
+  <p class="note">Version ${esc(VERSION)}</p>`;
 }
 document.addEventListener("click",e=>{
   const id=e.target.id;
@@ -157,10 +270,11 @@ document.addEventListener("click",e=>{
   if(id==="im")$("#fi").click();
 });
 document.addEventListener("change",e=>{
-  if(e.target.id==="fi"){const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{log={...log,...JSON.parse(t)};save();$("#vmsg").textContent="Backup restored."}catch(x){$("#vmsg").textContent="That file could not be read."}})}
+  if(e.target.id==="fi"){const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{log={...log,...JSON.parse(t)};migrateAll();save();$("#vmsg").textContent="Backup restored."}catch(x){$("#vmsg").textContent="That file could not be read."}})}
 });
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
 
+/* ---------- search / discover ---------- */
 async function doSearch(){
   const qe=$("#q");if(!qe)return;
   query=qe.value;const term=query.trim();if(term.length<2)return;
@@ -183,48 +297,115 @@ async function loadTrending(){
   }catch(e){$("#res").innerHTML=`<div class="empty">${esc(e.message)}</div>`}
 }
 
+/* ---------- title sheet ---------- */
+const ratingHTML=r=>`<div class="pick" data-r="${r||0}">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" aria-label="${n} stars">✦</button>`).join("")}<input class="in n10" type="text" inputmode="decimal" placeholder="/10" value="${fmt10(r)}" autocomplete="off"><span class="note">&nbsp;/ 10</span></div>`;
+const paintR=p=>{const r=+p.dataset.r;p.querySelectorAll("button").forEach(b=>{const n=+b.dataset.n;b.style.setProperty("--f",Math.max(0,Math.min(1,r-(n-1)))*100+"%")})};
+const edHTML=(h,ph)=>`<div class="edw"><div class="tb"><button type="button" class="b" data-c="bold" aria-label="Bold">B</button><button type="button" class="i" data-c="italic" aria-label="Italic">I</button></div><div class="editor" contenteditable="true" role="textbox" aria-multiline="true" data-ph="${ph}">${h}</div></div>`;
+const viewHTML=v=>`<div class="vw" data-vid="${esc(v.id)}"><div class="vh"><span class="vt"></span><button type="button" class="link rmv">remove</button></div><label>Rating: tap a star (left half for .5) or type a number out of 10, such as 7.5</label>${ratingHTML(v.rating)}<label>Date finished</label><input type="date" class="in vd" value="${esc(v.date)}"><label>Your thoughts</label>${edHTML(noteHTML(v),"What stayed with you?")}</div>`;
+const tgHTML=(t,on)=>`<button type="button" class="tg ${on?"on":""}" data-tag="${esc(t)}">${esc(t)}</button>`;
+
 async function openDetail(type,id){
   const key=type+":"+id;
   const m=$("#modal"),s=$("#sheet");
+  dirty=false;
   m.classList.add("open");document.body.style.overflow="hidden";
   s.innerHTML='<button class="x" aria-label="Close">×</button><div class="empty">Opening the casket…</div>';
-  s.querySelector(".x").onclick=close;
+  s.onclick=e=>{if(e.target.closest(".x"))close()};s.oninput=null;s.onfocusout=null;s.onpaste=null;
   let d;
-  try{d=await tmdb(type+"/"+id,{append_to_response:"external_ids"})}catch(e){s.innerHTML=`<button class="x">×</button><div class="empty">${esc(e.message)}</div>`;s.querySelector(".x").onclick=close;return}
+  try{d=await tmdb(type+"/"+id,{append_to_response:"external_ids"})}catch(e){s.innerHTML=`<button class="x">×</button><div class="empty">${esc(e.message)}</div>`;return}
   const imdb=d.imdb_id||(d.external_ids&&d.external_ids.imdb_id);
   const title=d.title||d.name,year=(d.release_date||d.first_air_date||"").slice(0,4);
-  const saved=(log[key]&&!log[key].del)?log[key]:{};
-  let rating=saved.rating||0;
-  const meta=[type==="tv"?"Series":"Film",year,d.runtime?d.runtime+" min":"",d.number_of_seasons?d.number_of_seasons+" season"+(d.number_of_seasons>1?"s":""):"",(d.genres||[]).map(g=>g.name).join(", ")].filter(Boolean).join(" · ");
+  const genres=(d.genres||[]).map(g=>g.name);
+  const prev=(log[key]&&!log[key].del)?migrate(log[key]):null;
+  const status=prev?prev.status:"new";
   const today=new Date().toISOString().slice(0,10);
+  const onTags=new Set(prev?prev.tags:[]);
+  const allTags=[...new Set([...PRESET_TAGS,...Object.values(log).flatMap(e=>(e&&!e.del&&e.tags)||[]),...onTags])];
+  const views=(prev&&prev.views.length)?[...prev.views].sort((a,b)=>(a.date||"").localeCompare(b.date||"")):[{id:uid(),date:today,rating:0,note:"",noteH:""}];
+  const seasonsList=(d.seasons||[]).filter(x=>x.season_number>0);
+  const meta=[type==="tv"?"Series":"Film",year,d.runtime?d.runtime+" min":"",d.number_of_seasons?d.number_of_seasons+" season"+(d.number_of_seasons>1?"s":""):"",genres.join(", ")].filter(Boolean).join(" · ");
+  const seasonsHTML=seasonsList.map(sn=>{const sv=(prev&&prev.seasons[sn.season_number])||{};const has=sv.rating||sv.note||sv.noteH;
+    return`<details class="ss" data-sn="${sn.season_number}" ${has?"open":""}><summary>${esc(sn.name||"Season "+sn.season_number)}${sn.episode_count?" · "+sn.episode_count+" ep":""}<span class="sr">${sv.rating?fmt10(sv.rating)+"/10":""}</span></summary><label>Season rating</label>${ratingHTML(sv.rating)}<label>Thoughts on this season</label>${edHTML(noteHTML(sv),"What did this season do to you?")}</details>`}).join("");
+  const primary=status==="watched"?"Save":status==="watchlist"?"Log as watched":"Log it";
+  const second=status==="new"?'<button type="button" class="btn ghost" id="wl">Add to watchlist</button>':`<button type="button" class="btn ghost" id="rm">${status==="watchlist"?"Remove from watchlist":"Remove from diary"}</button>`;
   s.innerHTML=`<button class="x" aria-label="Close">×</button>
-  <div class="hero">${d.poster_path?`<img src="${IMG}w342${d.poster_path}" alt="">`:""}<div><h2>${esc(title)}</h2><div class="note">${esc(meta)}</div>${d.tagline?`<div class="note"><i>${esc(d.tagline)}</i></div>`:""}</div></div>
+  <div class="hero">${d.poster_path?`<img src="${IMG}w342${d.poster_path}" alt="">`:""}<div><h2>${esc(title)}</h2><div class="note">${esc(meta)}</div>${d.tagline?`<div class="note"><i>${esc(d.tagline)}</i></div>`:""}${status==="watchlist"?'<div class="note">On your watchlist</div>':""}</div></div>
   <div class="scores"><div class="sc"><b>${d.vote_average?d.vote_average.toFixed(1):"–"}</b><span>TMDB</span></div><div class="sc" id="sci"><b>…</b><span>IMDb</span></div><div class="sc" id="scr"><b>…</b><span>Rotten Tomatoes</span></div></div>
   <p class="dc">${esc(d.overview||"No synopsis available.")}</p>
   <div class="orn">✦</div>
-  <label>Your rating: tap a star (left half for .5), or type a number out of 10 such as 7.5</label><div class="pick" id="pick">${[1,2,3,4,5].map(n=>`<button data-n="${n}" aria-label="${n} stars">✦</button>`).join("")}<input id="n10" class="in n10" type="text" inputmode="decimal" placeholder="/10" value="${fmt10(rating)}" autocomplete="off"><span class="note">&nbsp;/ 10</span></div>
-  <label>Date finished</label><input type="date" id="dt" class="in" value="${saved.date||today}">
-  <label>Your thoughts</label><div class="tb"><button type="button" class="b" data-c="bold" aria-label="Bold">B</button><button type="button" class="i" data-c="italic" aria-label="Italic">I</button></div><div id="nt" class="editor" contenteditable="true" role="textbox" aria-multiline="true" data-ph="What stayed with you?">${noteHTML(saved)}</div>
-  <div class="acts"><button class="btn" id="sv">${saved.date?"Update entry":"Log it"}</button>${saved.date?'<button class="btn ghost" id="rm">Remove</button>':""}</div>`;
-  s.querySelector(".x").onclick=close;
-  const n10=s.querySelector("#n10");
-  const paint=()=>s.querySelectorAll("#pick button").forEach(b=>{const n=+b.dataset.n;b.style.setProperty("--f",Math.max(0,Math.min(1,rating-(n-1)))*100+"%")});
-  paint();
-  s.querySelectorAll("#pick button").forEach(b=>b.onclick=e=>{const n=+b.dataset.n;const v=e.offsetX<b.offsetWidth/2?n-0.5:n;rating=rating===v?0:v;n10.value=fmt10(rating);paint()});
-  n10.oninput=()=>{const v=Math.round(parseFloat(n10.value.replace(",","."))*100)/100;rating=(isNaN(v)||v<=0)?0:Math.min(v,10)/2;paint()};
-  n10.onblur=()=>{n10.value=fmt10(rating)};
-  const ed=s.querySelector("#nt");
-  const syncTb=()=>s.querySelectorAll(".tb button").forEach(b=>{let on=false;try{on=document.queryCommandState(b.dataset.c)}catch(e){}b.classList.toggle("on",on)});
-  s.querySelectorAll(".tb button").forEach(b=>{b.onpointerdown=e=>e.preventDefault();b.onmousedown=e=>e.preventDefault();b.onclick=()=>{ed.focus();document.execCommand(b.dataset.c);syncTb()}});
-  ed.addEventListener("paste",e=>{e.preventDefault();const t=(e.clipboardData||window.clipboardData).getData("text/plain");document.execCommand("insertText",false,t)});
-  document.onselectionchange=syncTb;
-  $("#sv").onclick=()=>{
-    log[key]={type,id:+id,title,year,poster:d.poster_path,rating,date:$("#dt").value||today,note:(ed.innerText||"").trim(),noteH:(ed.innerText||"").trim()?clean(ed.innerHTML):"",genres:(d.genres||[]).map(g=>g.name),u:Date.now()};
-    save();close();
+  <div class="sec">${status==="watched"?"Your viewings":"Log your watch"}</div>
+  <div id="views">${views.map(viewHTML).join("")}</div>
+  <button type="button" class="btn ghost" id="addv" style="margin-top:16px">+ Log another watch</button>
+  ${seasonsList.length?`<div class="sec">Seasons</div>${seasonsHTML}`:""}
+  <div class="sec">Tags and moods</div>
+  <div class="tgs" id="tgs">${allTags.map(t=>tgHTML(t,onTags.has(t))).join("")}</div>
+  <div class="tagadd"><input id="tgi" class="in" placeholder="Add your own tag" maxlength="24" autocomplete="off" autocapitalize="off"><button type="button" class="btn ghost" id="tga">Add</button></div>
+  <div class="acts"><button type="button" class="btn" id="sv">${primary}</button>${second}</div>`;
+  s.querySelectorAll(".pick").forEach(paintR);
+  const refreshViews=()=>{const ws=[...s.querySelectorAll(".vw")];ws.forEach((w,i)=>{w.querySelector(".vt").textContent=ws.length>1?"Watch "+(i+1)+(i?" · rewatch":""):"This watch";w.querySelector(".rmv").style.display=ws.length>1?"":"none"})};
+  refreshViews();
+  const collectTags=()=>[...s.querySelectorAll(".tg.on")].map(b=>b.dataset.tag);
+  const base=()=>({type,id:+id,title,year,poster:d.poster_path,genres});
+  const addTag=()=>{const inp=s.querySelector("#tgi");const t=inp.value.trim().toLowerCase().slice(0,24);if(!t)return;
+    const ex=[...s.querySelectorAll(".tg")].find(b=>b.dataset.tag===t);
+    if(ex)ex.classList.add("on");else s.querySelector("#tgs").insertAdjacentHTML("beforeend",tgHTML(t,true));
+    inp.value="";dirty=true};
+
+  s.onclick=e=>{
+    const t=e.target;
+    if(t.closest(".x"))return tryClose();
+    const tb=t.closest(".tb button");
+    if(tb){const ed=tb.closest(".edw").querySelector(".editor");ed.focus();document.execCommand(tb.dataset.c);dirty=true;return}
+    const star=t.closest(".pick button");
+    if(star){const p=star.closest(".pick");const n=+star.dataset.n;const v=e.offsetX<star.offsetWidth/2?n-.5:n;p.dataset.r=(+p.dataset.r===v)?0:v;p.querySelector(".n10").value=fmt10(+p.dataset.r);paintR(p);dirty=true;return}
+    const tg=t.closest(".tg");if(tg){tg.classList.toggle("on");dirty=true;return}
+    if(t.closest("#tga"))return addTag();
+    if(t.closest("#addv")){
+      $("#views").insertAdjacentHTML("beforeend",viewHTML({id:uid(),date:today,rating:0,note:"",noteH:""}));
+      const ws=s.querySelectorAll(".vw");const w=ws[ws.length-1];paintR(w.querySelector(".pick"));refreshViews();dirty=true;
+      w.scrollIntoView({behavior:"smooth",block:"center"});return;
+    }
+    if(t.closest(".rmv")){const w=t.closest(".vw");if(confirm("Remove this watch?")){w.remove();refreshViews();dirty=true}return}
+    if(t.closest("#wl")){
+      const now=Date.now();
+      const e2={...base(),status:"watchlist",views:[],seasons:{},tags:collectTags(),added:now,u:now};
+      mirror(e2);log[key]=e2;save();dirty=false;close();return;
+    }
+    if(t.closest("#rm")){
+      if(confirm(status==="watchlist"?"Remove from your watchlist?":"Remove this entry and all its watches?")){log[key]={del:1,u:Date.now()};save();dirty=false;close()}
+      return;
+    }
+    if(t.closest("#sv")){
+      const rd=w=>{const ed=w.querySelector(".editor");const tx=(ed.innerText||ed.textContent||"").trim();return{rating:+w.querySelector(".pick").dataset.r||0,note:tx,noteH:tx?clean(ed.innerHTML):""}};
+      const vs=[...s.querySelectorAll(".vw")].map(w=>({id:w.dataset.vid,date:w.querySelector(".vd").value||today,...rd(w)}));
+      const seasons={};
+      s.querySelectorAll(".ss").forEach(w=>{const o=rd(w);if(o.rating||o.note)seasons[w.dataset.sn]=o});
+      const now=Date.now();
+      const e2={...(prev||{}),...base(),status:"watched",views:vs,seasons,tags:collectTags(),added:(prev&&prev.added)||now,u:now};
+      mirror(e2);log[key]=e2;save();dirty=false;close();
+    }
   };
-  if($("#rm"))$("#rm").onclick=()=>{if(confirm("Remove this entry?")){log[key]={del:1,u:Date.now()};save();close()}};
+  s.oninput=e=>{
+    dirty=true;
+    const n=e.target;
+    if(n.classList&&n.classList.contains("n10")){
+      const p=n.closest(".pick");const v=Math.round(parseFloat(n.value.replace(",","."))*100)/100;
+      p.dataset.r=(isNaN(v)||v<=0)?0:Math.min(v,10)/2;paintR(p);
+    }
+  };
+  s.onfocusout=e=>{const n=e.target;if(n.classList&&n.classList.contains("n10")){n.value=fmt10(+n.closest(".pick").dataset.r)}};
+  s.onkeydown=e=>{if(e.key==="Enter"&&e.target.id==="tgi"){e.preventDefault();addTag()}};
+  s.onpaste=e=>{if(!e.target.closest||!e.target.closest(".editor"))return;e.preventDefault();const tx=(e.clipboardData||window.clipboardData).getData("text/plain");document.execCommand("insertText",false,tx)};
+  s.onpointerdown=e=>{if(e.target.closest&&e.target.closest(".tb button"))e.preventDefault()};
+  s.onmousedown=s.onpointerdown;
+  document.onselectionchange=()=>{
+    const sel=getSelection();const nd=sel&&sel.anchorNode;const el=nd&&(nd.nodeType===1?nd:nd.parentElement);
+    const w=el&&el.closest&&el.closest(".edw");
+    s.querySelectorAll(".tb button").forEach(b=>b.classList.remove("on"));
+    if(w)w.querySelectorAll(".tb button").forEach(b=>{let on=false;try{on=document.queryCommandState(b.dataset.c)}catch(x){}b.classList.toggle("on",on)});
+  };
   // external ratings
-  const setSc=(id,v)=>{const el=s.querySelector(id);if(el)el.querySelector("b").textContent=v};
+  const setSc=(sel,v)=>{const el=s.querySelector(sel);if(el)el.querySelector("b").textContent=v};
   if(imdb&&keys.omdb){
     try{
       const r=await(await fetch("https://www.omdbapi.com/?i="+imdb+"&apikey="+keys.omdb)).json();
@@ -234,8 +415,21 @@ async function openDetail(type,id){
     }catch(e){setSc("#sci","–");setSc("#scr","–")}
   }else{setSc("#sci","–");setSc("#scr","–")}
 }
-function close(){document.onselectionchange=null;$("#modal").classList.remove("open");document.body.style.overflow="";render()}
-let st="",sy;
+function tryClose(){if(dirty&&!confirm("Discard your changes?"))return;close()}
+function close(){dirty=false;document.onselectionchange=null;$("#modal").classList.remove("open");document.body.style.overflow="";render()}
+
+/* swipe right (or pull down from the top) to close a title */
+(()=>{
+  const m=$("#modal");let sx=0,sy0=0,t0=0,ok=false;
+  m.addEventListener("touchstart",e=>{const t=e.touches[0];sx=t.clientX;sy0=t.clientY;t0=Date.now();ok=e.touches.length===1&&!e.target.closest(".editor,input,select,textarea,.pick,summary,.tb")},{passive:true});
+  m.addEventListener("touchend",e=>{
+    if(!ok||!m.classList.contains("open")||Date.now()-t0>800)return;
+    const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy0;
+    if((dx>90&&Math.abs(dy)<55)||(dy>130&&Math.abs(dx)<55&&m.scrollTop<=2))tryClose();
+  },{passive:true});
+})();
+
+/* ---------- sync ---------- */
 const sbH=()=>({apikey:keys.sbk,...(keys.sbk.startsWith("eyJ")?{Authorization:"Bearer "+keys.sbk}:{}),"Content-Type":"application/json"});
 async function sync(){
   if(!keys.sbu||!keys.sbk||!keys.code)return;
@@ -244,14 +438,15 @@ async function sync(){
     const r=await fetch(base+"?id=eq."+encodeURIComponent(keys.code)+"&select=data",{headers:sbH()});
     if(!r.ok)throw new Error("pull "+r.status);
     const rows=await r.json();const m={...(rows[0]?rows[0].data:{})};
-    for(const k in log)if(!m[k]||(log[k].u||0)>=(m[k].u||0))m[k]=log[k];
-    log=m;store.set("mw_log",log);
+    for(const kk in log)if(!m[kk]||(log[kk].u||0)>=(m[kk].u||0))m[kk]=log[kk];
+    log=m;migrateAll();store.set("mw_log",log);
     const p=await fetch(base,{method:"POST",headers:{...sbH(),Prefer:"resolution=merge-duplicates"},body:JSON.stringify({id:keys.code,data:log,updated_at:new Date().toISOString()})});
     if(!p.ok)throw new Error("push "+p.status);
     st="Synced "+new Date().toLocaleTimeString();
   }catch(e){st="Sync failed ("+e.message+"). Check the URL, key and table."}
   const el=$("#vmsg");if(el)el.textContent=st;
-  if(tab==="diary")render();
+  if(tab==="diary"){const l=$("#dlist");if(l){const r=diaryList();l.innerHTML=r.html;$("#dcount").textContent=r.label;bind()}}
+  else if(tab==="stats")render();
 }
 function queueSync(){clearTimeout(sy);sy=setTimeout(sync,1200)}
 async function backfill(){
@@ -260,9 +455,29 @@ async function backfill(){
     if(v.del||v.genres||!keys.tmdb)continue;
     try{const [t,id]=key.split(":");const d=await tmdb(t+"/"+id);v.genres=(d.genres||[]).map(g=>g.name);ch=1}catch(e){break}
   }
-  if(ch){store.set("mw_log",log);if(tab==="diary")render()}
+  if(ch){store.set("mw_log",log);if(tab==="diary"){const l=$("#dlist");if(l){l.innerHTML=diaryList().html;bind()}}}
 }
-render();sync().then(backfill);
+
+/* ---------- update notice ---------- */
+let lastChk=0;
+async function checkUpdate(){
+  lastChk=Date.now();
+  try{
+    const r=await fetch("version.json?_="+Date.now(),{cache:"no-store"});if(!r.ok)return;
+    const j=await r.json();if(j&&j.v&&j.v!==VERSION)showUpd(j.v);
+  }catch(e){}
+}
+function showUpd(v){
+  if($("#upd"))return;
+  const b=document.createElement("div");b.id="upd";
+  b.innerHTML='<span>A new version is available.</span><button type="button" id="updgo">Reload</button><button type="button" id="updx" aria-label="Dismiss">×</button>';
+  document.body.appendChild(b);
+  $("#updgo").onclick=()=>{location.replace(location.pathname+"?v="+encodeURIComponent(v))};
+  $("#updx").onclick=()=>b.remove();
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()-lastChk>60000)checkUpdate()});
+
+render();sync().then(backfill);setTimeout(checkUpdate,2500);
 </script>
 </body>
 </html>
