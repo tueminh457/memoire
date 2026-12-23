@@ -166,3 +166,15 @@ details.ss summary::before{content:"✦ ";color:var(--blood2);font-size:11px}
 #upd button{background:var(--blood);color:#fff;border:1px solid var(--blood2);padding:4px 12px;font:500 16px var(--disp);cursor:pointer}
 #upd #updx{background:none;border:0;font-size:22px;padding:0 4px;color:var(--ink)}
 @media(max-width:420px){nav button{font-size:15px}.bar .bl{width:78px}}
+
+/* diary layout: compact top bar */
+.seg2{display:flex;margin:14px 0 10px;border:1px solid var(--ink)}
+.seg2 button{flex:1;background:none;border:0;color:var(--dim);padding:10px 4px;font:500 17px var(--disp);cursor:pointer}
+.seg2 button+button{border-left:1px solid var(--ink)}
+.seg2 button.on{background:var(--ink);color:#000}
+.topbar{display:flex;gap:10px}.topbar .in{flex:1;min-width:0}
+.fbtn{flex:none;background:none;border:1px solid var(--ink);color:var(--ink);padding:0 14px;font:500 16px var(--disp);cursor:pointer}
+.fbtn.on{background:var(--ink);color:#000}
+.fpanel{border:1px solid var(--line);padding:12px;margin-top:10px}
+.cnt{margin:12px 0 4px;text-align:center}
+.wlbtn{width:100%;margin:12px 0 0}

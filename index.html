@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#060606">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..700&family=EB+Garamond:ital,wght@0,400..600;1,400..600&display=swap">
-<link rel="stylesheet" href="style.css?v=2026-12-24.1">
+<link rel="stylesheet" href="style.css?v=2026-12-24.2">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -40,14 +40,13 @@
 <nav>
   <button data-t="diary" class="on">diary</button>
   <button data-t="search">search</button>
-  <button data-t="discover">discover</button>
-  <button data-t="stats">stats</button>
+    <button data-t="stats">stats</button>
   <button data-t="vault">vault</button>
 </nav>
 <img class="foot" src="ornaments/crest.svg" alt="">
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
 <script>
-const VERSION="2026-12-24.1";
+const VERSION="2026-12-24.2";
 const $=s=>document.querySelector(s);
 const IMG="https://image.tmdb.org/t/p/";
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -83,7 +82,7 @@ function mirror(e){const l=latest(e);e.rating=l?l.rating:0;e.date=l?l.date:"";e.
 let keys=store.get("mw_keys",{tmdb:"1dda12e0dc99c597fe650d3025b01fd4",omdb:"700c1eab"});
 let log=store.get("mw_log",{});
 migrateAll();
-let tab="diary",dmode="watched",filter="all",gf="",rf=0,tf="",dsort="new",dq="";
+let fopen=false,trend=null,tab="diary",dmode="watched",filter="all",gf="",rf=0,tf="",dsort="new",dq="";
 let statYear=String(new Date().getFullYear());
 let results=[],query="",qt,seq=0,dirty=false,st="",sy,cache={};
 
@@ -129,12 +128,12 @@ function render(){
   const a=$("#app");
   if(tab==="diary")a.innerHTML=diaryView();
   else if(tab==="search"){
-    a.innerHTML=`<div class="orn">✦</div><input id="q" class="in" placeholder="Search a film or series…" value="${esc(query)}" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"><div id="res">${gridHTML(results,"Start typing a title.")}</div>`;
+    a.innerHTML=`<div class="orn">✦</div><input id="q" class="in" placeholder="Search a film or series to log…" value="${esc(query)}" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"><div id="res">${results.length?gridHTML(results,""):""}</div>`;
+    if(query.trim().length<2)home();
     const q=$("#q");
-    q.addEventListener("input",()=>{query=q.value;clearTimeout(qt);if(query.trim().length<2){seq++;results=[];$("#res").innerHTML=gridHTML([],"Start typing a title.");return}qt=setTimeout(doSearch,350)});
+    q.addEventListener("input",()=>{query=q.value;clearTimeout(qt);if(query.trim().length<2){seq++;results=[];home();return}qt=setTimeout(doSearch,350)});
     q.addEventListener("keydown",e=>{if(e.key==="Enter"){clearTimeout(qt);doSearch();q.blur()}});
   }
-  else if(tab==="discover"){a.innerHTML=`<div class="orn">✦ Trending this week ✦</div><div id="res" class="empty">Summoning…</div>`;loadTrending()}
   else if(tab==="stats")a.innerHTML=statsView();
   else a.innerHTML=vaultView();
   bind();
@@ -148,7 +147,9 @@ function bind(){
   document.querySelectorAll("[data-k]").forEach(el=>el.onclick=()=>{const [type,id]=el.dataset.k.split(":");openDetail(type,id)});
   document.querySelectorAll("[data-f]").forEach(el=>el.onclick=()=>{filter=el.dataset.f;render()});
   document.querySelectorAll("[data-m]").forEach(el=>el.onclick=()=>{dmode=el.dataset.m;gf="";rf=0;tf="";render()});
-  const upd=()=>{const l=$("#dlist");if(!l)return;const r=diaryList();l.innerHTML=r.html;$("#dcount").textContent=r.label;bind()};
+  const upd=()=>{const l=$("#dlist");if(!l)return;const r=diaryList();l.innerHTML=r.html;$("#dcount").textContent=r.label;const f=$("#ftn");if(f){const n=nFilters();f.textContent=n?" · "+n:""}bind()};
+  const ft=$("#ft");if(ft)ft.onclick=()=>{fopen=!fopen;render()};
+  const fc=$("#fclr");if(fc)fc.onclick=()=>{filter="all";gf="";rf=0;tf="";dsort="new";render()};
   const hook=(sel,fn,ev)=>{const el=$(sel);if(el)el[ev||"onchange"]=()=>{fn(el);upd()}};
   hook("#gf",e=>gf=e.value);hook("#rf",e=>rf=+e.value);hook("#tf",e=>tf=e.value);hook("#ds",e=>dsort=e.value);hook("#dq",e=>dq=e.value,"oninput");
   const ys=$("#ys");if(ys)ys.onchange=()=>{statYear=ys.value;render()};
@@ -189,6 +190,7 @@ function diaryList(){
   const empty=total?"Nothing matches these filters.":(dmode==="watchlist"?"Your watchlist is empty. Open any title and choose Add to watchlist.":"Nothing here yet. Find something in Search and log it.");
   return{html:rows||`<div class="empty">${empty}</div>`,label:dmode==="watchlist"?`${total} to watch`:`${total} remembered`};
 }
+const nFilters=()=>(filter!=="all"?1:0)+(gf?1:0)+(rf?1:0)+(tf?1:0)+(dsort!=="new"?1:0);
 function diaryView(){
   const ents=Object.entries(log).filter(([,v])=>!v.del).map(([key,v])=>({key,...v}));
   const nL=ents.filter(i=>i.status==="watchlist").length,nW=ents.length-nL;
@@ -196,15 +198,14 @@ function diaryView(){
   const genres=[...new Set(pool.flatMap(i=>i.genres||[]))].sort();
   const tagsAll=[...new Set(pool.flatMap(i=>i.tags||[]))].sort();
   const opts=(arr,cur,all)=>`<option value="">${all}</option>`+arr.map(g=>`<option ${g===cur?"selected":""}>${esc(g)}</option>`).join("");
-  const seg=`<div class="chips seg"><button class="chip ${dmode==="watched"?"on":""}" data-m="watched">Watched · ${nW}</button><button class="chip ${dmode==="watchlist"?"on":""}" data-m="watchlist">To watch · ${nL}</button></div>`;
+  const seg=`<div class="seg2"><button class="${dmode==="watched"?"on":""}" data-m="watched">Watched · ${nW}</button><button class="${dmode==="watchlist"?"on":""}" data-m="watchlist">To watch · ${nL}</button></div>`;
   const chips=[["all","All"],["movie","Films"],["tv","Series"]].map(([f,l])=>`<button class="chip ${filter===f?"on":""}" data-f="${f}">${l}</button>`).join("");
   const rate=dmode==="watched"?`<select id="rf" class="in">${[[0,"Any rating"],[9,"9+ / 10"],[8,"8+ / 10"],[7,"7+ / 10"],[6,"6+ / 10"],[5,"5+ / 10"],[4,"4+ / 10"]].map(([v,l])=>`<option value="${v}" ${v===rf?"selected":""}>${l}</option>`).join("")}</select>`:"";
   const sorts=[["new",dmode==="watched"?"Newest watched":"Newest added"],["old","Oldest first"],["high","Highest rated"],["low","Lowest rated"],["az","Title A–Z"]];
-  const r=diaryList();
-  return`<div class="orn">✦ <span id="dcount">${r.label}</span> ✦</div>${seg}<div class="chips">${chips}</div>
-  <input id="dq" class="in sbox" placeholder="Search titles, notes, tags…" value="${esc(dq)}" autocomplete="off" autocapitalize="off" spellcheck="false">
-  <div class="filters"><select id="gf" class="in">${opts(genres,gf,"All genres")}</select>${rate}<select id="tf" class="in">${opts(tagsAll,tf,"All tags")}</select><select id="ds" class="in">${sorts.map(([v,l])=>`<option value="${v}" ${v===dsort?"selected":""}>${l}</option>`).join("")}</select></div>
-  <div id="dlist">${r.html}</div>`;
+  const n=nFilters(),r=diaryList();
+  const panel=fopen?`<div class="fpanel"><div class="chips">${chips}</div><div class="filters"><select id="gf" class="in">${opts(genres,gf,"All genres")}</select>${rate}<select id="tf" class="in">${opts(tagsAll,tf,"All tags")}</select><select id="ds" class="in">${sorts.map(([v,l])=>`<option value="${v}" ${v===dsort?"selected":""}>${l}</option>`).join("")}</select></div><button type="button" class="link" id="fclr">Clear filters</button></div>`:"";
+  return`${seg}<div class="topbar"><input id="dq" class="in" placeholder="Search your diary…" value="${esc(dq)}" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" id="ft" class="fbtn ${fopen?"on":""}">Filters<span id="ftn">${n?" · "+n:""}</span></button></div>${panel}
+  <div class="note cnt" id="dcount">${r.label}</div><div id="dlist">${r.html}</div>`;
 }
 
 /* ---------- stats ---------- */
@@ -288,6 +289,16 @@ async function doSearch(){
     $("#res").innerHTML=gridHTML(results,"No results. Try another spelling.");bind();
   }catch(e){if(my===seq&&$("#res"))$("#res").innerHTML=`<div class="empty">${esc(e.message)}</div>`}
 }
+async function home(){
+  const r=$("#res");if(!r)return;
+  if(!trend){
+    r.innerHTML='<div class="empty">Summoning…</div>';
+    try{const d=await tmdb("trending/all/week");trend=d.results.filter(x=>x.media_type==="movie"||x.media_type==="tv").map(norm);trend.forEach(x=>cache[k(x)]=x)}
+    catch(e){if($("#res")&&tab==="search")$("#res").innerHTML=`<div class="empty">${esc(e.message)}</div>`;return}
+  }
+  if(tab!=="search"||!$("#res")||query.trim().length>=2||results.length)return;
+  $("#res").innerHTML='<div class="orn">✦ Trending this week ✦</div>'+gridHTML(trend,"Nothing trending.");bind();
+}
 async function loadTrending(){
   try{
     const d=await tmdb("trending/all/week");
@@ -327,9 +338,10 @@ async function openDetail(type,id){
   const seasonsHTML=seasonsList.map(sn=>{const sv=(prev&&prev.seasons[sn.season_number])||{};const has=sv.rating||sv.note||sv.noteH;
     return`<details class="ss" data-sn="${sn.season_number}" ${has?"open":""}><summary>${esc(sn.name||"Season "+sn.season_number)}${sn.episode_count?" · "+sn.episode_count+" ep":""}<span class="sr">${sv.rating?fmt10(sv.rating)+"/10":""}</span></summary><label>Season rating</label>${ratingHTML(sv.rating)}<label>Thoughts on this season</label>${edHTML(noteHTML(sv),"What did this season do to you?")}</details>`}).join("");
   const primary=status==="watched"?"Save":status==="watchlist"?"Log as watched":"Log it";
-  const second=status==="new"?'<button type="button" class="btn ghost" id="wl">Add to watchlist</button>':`<button type="button" class="btn ghost" id="rm">${status==="watchlist"?"Remove from watchlist":"Remove from diary"}</button>`;
+  const second=status==="new"?'':`<button type="button" class="btn ghost" id="rm">${status==="watchlist"?"Remove from watchlist":"Remove from diary"}</button>`;
   s.innerHTML=`<button class="x" aria-label="Close">×</button>
   <div class="hero">${d.poster_path?`<img src="${IMG}w342${d.poster_path}" alt="">`:""}<div><h2>${esc(title)}</h2><div class="note">${esc(meta)}</div>${d.tagline?`<div class="note"><i>${esc(d.tagline)}</i></div>`:""}${status==="watchlist"?'<div class="note">On your watchlist</div>':""}</div></div>
+  ${status==="new"?'<button type="button" class="btn wlbtn" id="wl">+ Add to watchlist</button>':""}
   <div class="scores"><div class="sc"><b>${d.vote_average?d.vote_average.toFixed(1):"–"}</b><span>TMDB</span></div><div class="sc" id="sci"><b>…</b><span>IMDb</span></div><div class="sc" id="scr"><b>…</b><span>Rotten Tomatoes</span></div></div>
   <p class="dc">${esc(d.overview||"No synopsis available.")}</p>
   <div class="orn">✦</div>
