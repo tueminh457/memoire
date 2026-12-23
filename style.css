@@ -178,3 +178,5 @@ details.ss summary::before{content:"✦ ";color:var(--blood2);font-size:11px}
 .fpanel{border:1px solid var(--line);padding:12px;margin-top:10px}
 .cnt{margin:12px 0 4px;text-align:center}
 .wlbtn{width:100%;margin:12px 0 0}
+
+.sortsel{width:92px;padding:0 6px;appearance:auto;background:#000}

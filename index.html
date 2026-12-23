@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#060606">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..700&family=EB+Garamond:ital,wght@0,400..600;1,400..600&display=swap">
-<link rel="stylesheet" href="style.css?v=2026-12-24.2">
+<link rel="stylesheet" href="style.css?v=2026-12-24.3">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -46,7 +46,7 @@
 <img class="foot" src="ornaments/crest.svg" alt="">
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
 <script>
-const VERSION="2026-12-24.2";
+const VERSION="2026-12-24.3";
 const $=s=>document.querySelector(s);
 const IMG="https://image.tmdb.org/t/p/";
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -190,7 +190,7 @@ function diaryList(){
   const empty=total?"Nothing matches these filters.":(dmode==="watchlist"?"Your watchlist is empty. Open any title and choose Add to watchlist.":"Nothing here yet. Find something in Search and log it.");
   return{html:rows||`<div class="empty">${empty}</div>`,label:dmode==="watchlist"?`${total} to watch`:`${total} remembered`};
 }
-const nFilters=()=>(filter!=="all"?1:0)+(gf?1:0)+(rf?1:0)+(tf?1:0)+(dsort!=="new"?1:0);
+const nFilters=()=>(filter!=="all"?1:0)+(gf?1:0)+(rf?1:0)+(tf?1:0);
 function diaryView(){
   const ents=Object.entries(log).filter(([,v])=>!v.del).map(([key,v])=>({key,...v}));
   const nL=ents.filter(i=>i.status==="watchlist").length,nW=ents.length-nL;
@@ -201,10 +201,10 @@ function diaryView(){
   const seg=`<div class="seg2"><button class="${dmode==="watched"?"on":""}" data-m="watched">Watched · ${nW}</button><button class="${dmode==="watchlist"?"on":""}" data-m="watchlist">To watch · ${nL}</button></div>`;
   const chips=[["all","All"],["movie","Films"],["tv","Series"]].map(([f,l])=>`<button class="chip ${filter===f?"on":""}" data-f="${f}">${l}</button>`).join("");
   const rate=dmode==="watched"?`<select id="rf" class="in">${[[0,"Any rating"],[9,"9+ / 10"],[8,"8+ / 10"],[7,"7+ / 10"],[6,"6+ / 10"],[5,"5+ / 10"],[4,"4+ / 10"]].map(([v,l])=>`<option value="${v}" ${v===rf?"selected":""}>${l}</option>`).join("")}</select>`:"";
-  const sorts=[["new",dmode==="watched"?"Newest watched":"Newest added"],["old","Oldest first"],["high","Highest rated"],["low","Lowest rated"],["az","Title A–Z"]];
+  const sorts=[["new","Newest"],["old","Oldest"],["high","Top rated"],["low","Lowest"],["az","A–Z"]];
   const n=nFilters(),r=diaryList();
-  const panel=fopen?`<div class="fpanel"><div class="chips">${chips}</div><div class="filters"><select id="gf" class="in">${opts(genres,gf,"All genres")}</select>${rate}<select id="tf" class="in">${opts(tagsAll,tf,"All tags")}</select><select id="ds" class="in">${sorts.map(([v,l])=>`<option value="${v}" ${v===dsort?"selected":""}>${l}</option>`).join("")}</select></div><button type="button" class="link" id="fclr">Clear filters</button></div>`:"";
-  return`${seg}<div class="topbar"><input id="dq" class="in" placeholder="Search your diary…" value="${esc(dq)}" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" id="ft" class="fbtn ${fopen?"on":""}">Filters<span id="ftn">${n?" · "+n:""}</span></button></div>${panel}
+  const panel=fopen?`<div class="fpanel"><div class="chips">${chips}</div><div class="filters"><select id="gf" class="in">${opts(genres,gf,"All genres")}</select>${rate}<select id="tf" class="in">${opts(tagsAll,tf,"All tags")}</select></div><button type="button" class="link" id="fclr">Clear filters</button></div>`:"";
+  return`${seg}<div class="topbar"><input id="dq" class="in" placeholder="Search…" value="${esc(dq)}" autocomplete="off" autocapitalize="off" spellcheck="false"><select id="ds" class="fbtn sortsel" aria-label="Sort">${sorts.map(([v,l])=>`<option value="${v}" ${v===dsort?"selected":""}>${l}</option>`).join("")}</select><button type="button" id="ft" class="fbtn ${fopen?"on":""}">Filters<span id="ftn">${n?" · "+n:""}</span></button></div>${panel}
   <div class="note cnt" id="dcount">${r.label}</div><div id="dlist">${r.html}</div>`;
 }
 
