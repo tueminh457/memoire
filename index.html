@@ -8,9 +8,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="mémoire">
 <meta name="theme-color" content="#060606">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..700&family=EB+Garamond:ital,wght@0,400..600;1,400..600&display=swap">
-<link rel="stylesheet" href="style.css?v=2026-12-24.3">
+<link rel="stylesheet" href="style.css?v=2026-12-25.1">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -46,7 +50,7 @@
 <img class="foot" src="ornaments/crest.svg" alt="">
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
 <script>
-const VERSION="2026-12-24.3";
+const VERSION="2026-12-25.1";
 const $=s=>document.querySelector(s);
 const IMG="https://image.tmdb.org/t/p/";
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -257,6 +261,9 @@ function vaultView(){
   <input id="su" class="in" placeholder="https://xxxx.supabase.co" value="${v("sbu")}" autocapitalize="off" autocomplete="off">
   <input id="sb" class="in" style="margin-top:8px" placeholder="anon public key" value="${v("sbk")}" autocapitalize="off" autocomplete="off">
   <input id="sc" class="in" style="margin-top:8px" placeholder="sync code" value="${v("code")}" autocapitalize="off" autocomplete="off">
+  <label>GitHub sync (optional): a private repo that stores your diary, as owner/name, and a fine-grained token with Contents read and write on that repo only</label>
+  <input id="gr" class="in" placeholder="yourname/memoire-data" value="${v("ghr")}" autocapitalize="off" autocomplete="off">
+  <input id="gt" class="in" style="margin-top:8px" type="password" placeholder="github token (github_pat_…)" value="${v("ght")}" autocapitalize="off" autocomplete="off">
   <div class="acts"><button class="btn" id="sk">Save and sync</button><button class="btn ghost" id="gc">Make a sync code</button></div>
   <label>Manual backup</label>
   <div class="acts"><button class="btn ghost" id="ex">Export backup</button><button class="btn ghost" id="im">Import backup</button><input type="file" id="fi" class="hide" accept=".json"></div>
@@ -265,7 +272,7 @@ function vaultView(){
 }
 document.addEventListener("click",e=>{
   const id=e.target.id;
-  if(id==="sk"){keys={tmdb:$("#kt").value.trim(),omdb:$("#ko").value.trim(),sbu:$("#su").value.trim(),sbk:$("#sb").value.trim(),code:$("#sc").value.trim()};store.set("mw_keys",keys);$("#vmsg").textContent="Saved.";sync()}
+  if(id==="sk"){keys={tmdb:$("#kt").value.trim(),omdb:$("#ko").value.trim(),sbu:$("#su").value.trim(),sbk:$("#sb").value.trim(),code:$("#sc").value.trim(),ghr:$("#gr").value.trim(),ght:$("#gt").value.trim()};store.set("mw_keys",keys);$("#vmsg").textContent="Saved.";sync()}
   if(id==="gc")$("#sc").value=crypto.randomUUID().replace(/-/g,"");
   if(id==="ex"){const b=new Blob([JSON.stringify(log,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="memoire-backup.json";a.click()}
   if(id==="im")$("#fi").click();
@@ -443,19 +450,52 @@ function close(){dirty=false;document.onselectionchange=null;$("#modal").classLi
 
 /* ---------- sync ---------- */
 const sbH=()=>({apikey:keys.sbk,...(keys.sbk.startsWith("eyJ")?{Authorization:"Bearer "+keys.sbk}:{}),"Content-Type":"application/json"});
-async function sync(){
-  if(!keys.sbu||!keys.sbk||!keys.code)return;
+function mergeIn(remote){
+  const m={...(remote||{})};
+  for(const kk in log)if(!m[kk]||(log[kk].u||0)>=(m[kk].u||0))m[kk]=log[kk];
+  log=m;migrateAll();store.set("mw_log",log);
+  return m;
+}
+async function syncSB(){
   const base=keys.sbu.trim().replace(/\/rest\/v1\/?$/,"").replace(/\/$/,"")+"/rest/v1/diary";
-  try{
-    const r=await fetch(base+"?id=eq."+encodeURIComponent(keys.code)+"&select=data",{headers:sbH()});
-    if(!r.ok)throw new Error("pull "+r.status);
-    const rows=await r.json();const m={...(rows[0]?rows[0].data:{})};
-    for(const kk in log)if(!m[kk]||(log[kk].u||0)>=(m[kk].u||0))m[kk]=log[kk];
-    log=m;migrateAll();store.set("mw_log",log);
-    const p=await fetch(base,{method:"POST",headers:{...sbH(),Prefer:"resolution=merge-duplicates"},body:JSON.stringify({id:keys.code,data:log,updated_at:new Date().toISOString()})});
-    if(!p.ok)throw new Error("push "+p.status);
-    st="Synced "+new Date().toLocaleTimeString();
-  }catch(e){st="Sync failed ("+e.message+"). Check the URL, key and table."}
+  const r=await fetch(base+"?id=eq."+encodeURIComponent(keys.code)+"&select=data",{headers:sbH()});
+  if(!r.ok)throw new Error("pull "+r.status);
+  const rows=await r.json();
+  mergeIn(rows[0]?rows[0].data:{});
+  const p=await fetch(base,{method:"POST",headers:{...sbH(),Prefer:"resolution=merge-duplicates"},body:JSON.stringify({id:keys.code,data:log,updated_at:new Date().toISOString()})});
+  if(!p.ok)throw new Error("push "+p.status);
+}
+const b64d=b=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g,"")),c=>c.charCodeAt(0)));
+const b64e=t=>{const u=new TextEncoder().encode(t);let o="";for(let i=0;i<u.length;i+=8192)o+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(o)};
+async function syncGH(){
+  const url="https://api.github.com/repos/"+keys.ghr.trim().replace(/^\/|\/$/g,"")+"/contents/memoire-diary.json";
+  const H={Authorization:"Bearer "+keys.ght.trim(),Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"};
+  for(let n=0;n<3;n++){
+    const r=await fetch(url,{headers:H,cache:"no-store"});
+    let sha,remote={};
+    if(r.status===200){const j=await r.json();sha=j.sha;if(!j.content)throw new Error("file too large");remote=JSON.parse(b64d(j.content)||"{}")}
+    else if(r.status===404){const t=await r.json().catch(()=>({}));if(/Not Found/i.test(t.message||"")&&n===0){const chk=await fetch(url.replace(/\/contents\/.*$/,""),{headers:H});if(chk.status!==200)throw new Error("repo not found or token has no access")}}
+    else if(r.status===401)throw new Error("token rejected");
+    else throw new Error("pull "+r.status);
+    const before=JSON.stringify(remote);
+    mergeIn(remote);
+    if(JSON.stringify(log)===before)return;
+    const p=await fetch(url,{method:"PUT",headers:{...H,"Content-Type":"application/json"},body:JSON.stringify({message:"diary sync "+new Date().toISOString(),content:b64e(JSON.stringify(log)),...(sha?{sha}:{})})});
+    if(p.ok)return;
+    if(p.status!==409&&p.status!==422)throw new Error("push "+p.status);
+  }
+  throw new Error("busy, try again");
+}
+let syncing=false,lastSync=0;
+async function sync(){
+  const sb=keys.sbu&&keys.sbk&&keys.code,gh=keys.ghr&&keys.ght;
+  if(!sb&&!gh)return;
+  if(syncing)return;syncing=true;
+  const msgs=[];
+  if(sb){try{await syncSB();msgs.push("Supabase ok")}catch(e){msgs.push("Supabase failed ("+e.message+")")}}
+  if(gh){try{await syncGH();msgs.push("GitHub ok")}catch(e){msgs.push("GitHub failed ("+e.message+")")}}
+  syncing=false;lastSync=Date.now();
+  st=msgs.join(" · ")+" · "+new Date().toLocaleTimeString();
   const el=$("#vmsg");if(el)el.textContent=st;
   if(tab==="diary"){const l=$("#dlist");if(l){const r=diaryList();l.innerHTML=r.html;$("#dcount").textContent=r.label;bind()}}
   else if(tab==="stats")render();
@@ -487,7 +527,7 @@ function showUpd(v){
   $("#updgo").onclick=()=>{location.replace(location.pathname+"?v="+encodeURIComponent(v))};
   $("#updx").onclick=()=>b.remove();
 }
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()-lastChk>60000)checkUpdate()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)return;if(Date.now()-lastChk>60000)checkUpdate();if(Date.now()-lastSync>30000&&!$("#modal").classList.contains("open"))sync()});
 
 render();sync().then(backfill);setTimeout(checkUpdate,2500);
 </script>
