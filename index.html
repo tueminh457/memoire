@@ -10,11 +10,11 @@
 <meta name="theme-color" content="#060606">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..700&family=EB+Garamond:ital,wght@0,400..600;1,400..600&display=swap">
-<link rel="stylesheet" href="style.css?v=2026-12-25.1">
+<link rel="stylesheet" href="style.css?v=2026-12-25.2">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -50,7 +50,7 @@
 <img class="foot" src="ornaments/crest.svg" alt="">
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
 <script>
-const VERSION="2026-12-25.1";
+const VERSION="2026-12-25.2";
 const $=s=>document.querySelector(s);
 const IMG="https://image.tmdb.org/t/p/";
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -257,14 +257,10 @@ function vaultView(){
   return`<div class="orn">✦ Vault ✦</div>
   <label>TMDB key (required)</label><input id="kt" class="in" value="${v("tmdb")}" autocapitalize="off" autocomplete="off">
   <label>OMDb key (IMDb and Rotten Tomatoes scores)</label><input id="ko" class="in" value="${v("omdb")}" autocapitalize="off" autocomplete="off">
-  <label>Cloud sync (optional): Supabase project URL, anon key, and a sync code that is the same on every device</label>
-  <input id="su" class="in" placeholder="https://xxxx.supabase.co" value="${v("sbu")}" autocapitalize="off" autocomplete="off">
-  <input id="sb" class="in" style="margin-top:8px" placeholder="anon public key" value="${v("sbk")}" autocapitalize="off" autocomplete="off">
-  <input id="sc" class="in" style="margin-top:8px" placeholder="sync code" value="${v("code")}" autocapitalize="off" autocomplete="off">
-  <label>GitHub sync (optional): a private repo that stores your diary, as owner/name, and a fine-grained token with Contents read and write on that repo only</label>
+  <label>Sync between devices (optional): a private GitHub repo that stores your diary, as owner/name, and a fine-grained token with Contents read and write on that repo only</label>
   <input id="gr" class="in" placeholder="yourname/memoire-data" value="${v("ghr")}" autocapitalize="off" autocomplete="off">
   <input id="gt" class="in" style="margin-top:8px" type="password" placeholder="github token (github_pat_…)" value="${v("ght")}" autocapitalize="off" autocomplete="off">
-  <div class="acts"><button class="btn" id="sk">Save and sync</button><button class="btn ghost" id="gc">Make a sync code</button></div>
+  <div class="acts"><button class="btn" id="sk">Save and sync</button></div>
   <label>Manual backup</label>
   <div class="acts"><button class="btn ghost" id="ex">Export backup</button><button class="btn ghost" id="im">Import backup</button><input type="file" id="fi" class="hide" accept=".json"></div>
   <p class="note" id="vmsg">${esc(st)}</p>
@@ -272,8 +268,7 @@ function vaultView(){
 }
 document.addEventListener("click",e=>{
   const id=e.target.id;
-  if(id==="sk"){keys={tmdb:$("#kt").value.trim(),omdb:$("#ko").value.trim(),sbu:$("#su").value.trim(),sbk:$("#sb").value.trim(),code:$("#sc").value.trim(),ghr:$("#gr").value.trim(),ght:$("#gt").value.trim()};store.set("mw_keys",keys);$("#vmsg").textContent="Saved.";sync()}
-  if(id==="gc")$("#sc").value=crypto.randomUUID().replace(/-/g,"");
+  if(id==="sk"){keys={tmdb:$("#kt").value.trim(),omdb:$("#ko").value.trim(),ghr:$("#gr").value.trim(),ght:$("#gt").value.trim()};store.set("mw_keys",keys);$("#vmsg").textContent="Saved.";sync()}
   if(id==="ex"){const b=new Blob([JSON.stringify(log,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="memoire-backup.json";a.click()}
   if(id==="im")$("#fi").click();
 });
@@ -449,21 +444,11 @@ function close(){dirty=false;document.onselectionchange=null;$("#modal").classLi
 })();
 
 /* ---------- sync ---------- */
-const sbH=()=>({apikey:keys.sbk,...(keys.sbk.startsWith("eyJ")?{Authorization:"Bearer "+keys.sbk}:{}),"Content-Type":"application/json"});
 function mergeIn(remote){
   const m={...(remote||{})};
   for(const kk in log)if(!m[kk]||(log[kk].u||0)>=(m[kk].u||0))m[kk]=log[kk];
   log=m;migrateAll();store.set("mw_log",log);
   return m;
-}
-async function syncSB(){
-  const base=keys.sbu.trim().replace(/\/rest\/v1\/?$/,"").replace(/\/$/,"")+"/rest/v1/diary";
-  const r=await fetch(base+"?id=eq."+encodeURIComponent(keys.code)+"&select=data",{headers:sbH()});
-  if(!r.ok)throw new Error("pull "+r.status);
-  const rows=await r.json();
-  mergeIn(rows[0]?rows[0].data:{});
-  const p=await fetch(base,{method:"POST",headers:{...sbH(),Prefer:"resolution=merge-duplicates"},body:JSON.stringify({id:keys.code,data:log,updated_at:new Date().toISOString()})});
-  if(!p.ok)throw new Error("push "+p.status);
 }
 const b64d=b=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g,"")),c=>c.charCodeAt(0)));
 const b64e=t=>{const u=new TextEncoder().encode(t);let o="";for(let i=0;i<u.length;i+=8192)o+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(o)};
@@ -488,12 +473,11 @@ async function syncGH(){
 }
 let syncing=false,lastSync=0;
 async function sync(){
-  const sb=keys.sbu&&keys.sbk&&keys.code,gh=keys.ghr&&keys.ght;
-  if(!sb&&!gh)return;
+  const gh=keys.ghr&&keys.ght;
+  if(!gh)return;
   if(syncing)return;syncing=true;
   const msgs=[];
-  if(sb){try{await syncSB();msgs.push("Supabase ok")}catch(e){msgs.push("Supabase failed ("+e.message+")")}}
-  if(gh){try{await syncGH();msgs.push("GitHub ok")}catch(e){msgs.push("GitHub failed ("+e.message+")")}}
+  try{await syncGH();msgs.push("GitHub ok")}catch(e){msgs.push("GitHub failed ("+e.message+")")}
   syncing=false;lastSync=Date.now();
   st=msgs.join(" · ")+" · "+new Date().toLocaleTimeString();
   const el=$("#vmsg");if(el)el.textContent=st;
